@@ -593,3 +593,20 @@ body.entered .hero-copy>*:nth-child(5){animation-delay:1.35s}
 @keyframes enterHeader{from{opacity:0;transform:translateY(-21px)}to{opacity:1;transform:none}}
 @keyframes enterMain{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
 body.entered .hero-card{opacity:1;transform:none}
+
+/* aturan loading persis komposisi referensi: hitam, lockup tengah, bar paling bawah */
+#loader{background:#070807}
+.loader-veil{background:#070807;transition:opacity 2.9s var(--ease)}
+.loader-in{grid-template-rows:1fr auto}
+.loader-center{align-self:center;padding-top:0;transform:translateY(4dvh)}
+.loader-mark{width:92px;margin-bottom:16px;animation:none}
+.loader-brand{font-size:clamp(18px,2.2vw,30px);font-weight:400;letter-spacing:.30em;text-indent:.30em}
+.loader-tag{margin-top:18px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(11px,1vw,15px);font-weight:700;line-height:1.45;letter-spacing:.02em;color:#fff}
+.loader-bottom{padding:0 clamp(20px,3.4vw,64px) clamp(22px,3.2dvh,34px)}
+.loader-bar{height:1px;background:rgba(255,255,255,.28);border-radius:0}
+.loader-bar span{background:#fff}
+.loader-spread{margin-top:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(11px,1vw,16px);font-weight:500;letter-spacing:.02em;color:#777d7a}
+.loader-spread .loader-pct{font-family:inherit;font-size:inherit;color:#ff5147}
+.loader-spread span:last-child{color:#fff}
+.loader-enter-wrap{align-items:flex-end}
+@media(max-width:760px){.loader-center{transform:translateY(2dvh)}.loader-mark{width:76px}.loader-brand{font-size:16px;letter-spacing:.20em;text-indent:.20em;white-space:normal}.loader-tag{font-size:11px}.loader-bottom{padding-inline:20px}.loader-spread{font-size:11px}}
