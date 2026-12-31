@@ -131,9 +131,9 @@ function marqueeBlock(){
 function viewHome(){
   return `
   <section class="hero">
-    <div class="hero-orb orb-a"></div><div class="hero-orb orb-b"></div>
+    <div class="hero-word" aria-hidden="true">DPT</div>
     <div class="hero-inner">
-      <div>
+      <div class="hero-copy">
         <p class="eyebrow">${t("heroEyebrow")}</p>
         <h1>${t("heroTitle")}</h1>
         <p class="hero-sub">${t("heroSub")}</p>
@@ -141,8 +141,12 @@ function viewHome(){
           <a class="btn btn-primary" href="${WA}" target="_blank" rel="noopener">${t("heroCta1")}</a>
           <a class="btn btn-ghost" href="#/layanan">${t("heroCta2")}</a>
         </div>
+        <p class="hero-scroll" aria-hidden="true"><span></span> Gulir untuk menjelajah</p>
       </div>
-      <aside class="hero-card reveal">
+      <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
+        <div class="hero-arch" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path class="bm-green" d="M8 6h13c9.4 0 17 7.6 17 17S30.4 40 21 40H8z"/><path class="bm-white" d="M15 14h6c5 0 9 4 9 9s-4 9-9 9h-6z"/><circle class="bm-red" cx="39" cy="9" r="4"/></svg>
+        </div>
         <h3>Tiga pintu pertumbuhan</h3>
         <ul>
           <li><span><strong>Digital Fundraising</strong> — strategi, halaman donasi, dan pembayaran yang rapi.</span></li>
@@ -157,16 +161,25 @@ function viewHome(){
     <p class="eyebrow reveal">Layanan Utama</p>
     <h2 class="reveal">Satu mitra untuk fundraising, marketing, dan IT</h2>
     <p class="lead reveal">Fokus kami jelas: membantu organisasi sosial dan bisnis bertumbuh secara profesional, tepercaya, dan berintegritas.</p>
-    <div class="grid-3" style="margin-top:42px">
-      <article class="card reveal"><div class="card-icon">${ICONS.fundraising}</div><h3>Digital Fundraising</h3>
+    <div class="doors-grid">
+      <a class="door-card door-1 reveal" href="#/produk-jasa" data-door-filter="Digital Fundraising">
+        <span class="door-num">01</span><span class="door-icon">${ICONS.fundraising}</span>
+        <h3>Digital Fundraising</h3>
         <p>Strategi fundraising berbasis data, landing page donasi, kampanye iklan, integrasi payment gateway, dan laporan real-time.</p>
-        <div class="card-foot"><a class="btn btn-ghost btn-sm" href="#/layanan">Pelajari</a></div></article>
-      <article class="card reveal"><div class="card-icon">${ICONS.marketing}</div><h3>Digital Marketing</h3>
+        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+      </a>
+      <a class="door-card door-2 reveal" href="#/produk-jasa" data-door-filter="Digital Marketing">
+        <span class="door-num">02</span><span class="door-icon">${ICONS.marketing}</span>
+        <h3>Digital Marketing</h3>
         <p>Social media management, branding, campaign Meta/Google/TikTok Ads, copywriting, desain, video pendek, dan analitik kampanye.</p>
-        <div class="card-foot"><a class="btn btn-ghost btn-sm" href="#/layanan">Pelajari</a></div></article>
-      <article class="card reveal"><div class="card-icon">${ICONS.it}</div><h3>Konsultasi &amp; IT Solutions</h3>
+        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+      </a>
+      <a class="door-card door-3 reveal" href="#/produk-jasa" data-door-filter="System &amp; IT">
+        <span class="door-num">03</span><span class="door-icon">${ICONS.it}</span>
+        <h3>Konsultasi &amp; IT Solutions</h3>
         <p>Keamanan informasi, identitas digital, pengolahan data, IT support, serta pengembangan website dan aplikasi web.</p>
-        <div class="card-foot"><a class="btn btn-ghost btn-sm" href="#/layanan">Pelajari</a></div></article>
+        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+      </a>
     </div>
   </section>
 
@@ -484,6 +497,7 @@ function render(){
 function bindView(){
   $$("[data-add]").forEach(b=>b.addEventListener("click",()=>addToCart(b.dataset.add)));
   $$("[data-filter]").forEach(b=>b.addEventListener("click",()=>{ activeFilter = b.dataset.filter; render(); }));
+  $$("[data-door-filter]").forEach(a=>a.addEventListener("click",()=>{ activeFilter = a.dataset.doorFilter; if(currentPath()==="/produk-jasa") render(); }));
   $$("[data-inc]").forEach(b=>b.addEventListener("click",()=>{ cart[b.dataset.inc]++; saveCart(); render(); }));
   $$("[data-dec]").forEach(b=>b.addEventListener("click",()=>{
     const slug = b.dataset.dec; cart[slug]--;
@@ -547,6 +561,7 @@ function closeMenu(){
   $("#mainNav").classList.remove("open");
   $("#menuBtn").setAttribute("aria-expanded","false");
 }
+addEventListener("scroll", ()=>{ $("#siteHeader").classList.toggle("scrolled", scrollY > 24); }, {passive:true});
 $("#menuBtn").addEventListener("click", ()=>{
   const nav = $("#mainNav"), open = nav.classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded", open);
@@ -631,50 +646,64 @@ document.addEventListener("keydown", e=>{
   if(e.key === "Escape"){ openChat(false); closeMenu(); }
 });
 
-/* ================= ambient canvas ================= */
+/* ================= ruang hidup: debu cahaya + asap kursor ================= */
 (function ambient(){
   if(reduced) return;
   const cv = $("#ambient"), ctx = cv.getContext("2d");
-  let w, h, pts = [], raf = null;
+  let w, h, pts = [], puffs = [], raf = null, lastX = null, lastY = null;
   function resize(){
     w = cv.width = innerWidth; h = cv.height = innerHeight;
-    const n = Math.min(56, Math.floor(w*h/34000));
+    const n = Math.min(64, Math.floor(w*h/30000));
     pts = Array.from({length:n}, ()=>({
       x:Math.random()*w, y:Math.random()*h,
-      vx:(Math.random()-.5)*.28, vy:(Math.random()-.5)*.28,
-      r:Math.random()*2+1, red:Math.random()<.16
+      vx:(Math.random()-.5)*.22, vy:-(Math.random()*.28+.06),
+      r:Math.random()*2.1+.7, red:Math.random()<.14, tw:Math.random()*Math.PI*2
     }));
   }
-  function frame(){
+  addEventListener("pointermove", e=>{
+    if(lastX !== null){
+      const dx = e.clientX-lastX, dy = e.clientY-lastY;
+      const dist = Math.hypot(dx,dy);
+      if(dist > 6){
+        puffs.push({x:e.clientX, y:e.clientY, vx:dx*.012, vy:dy*.012-.14, r:14+Math.min(30,dist*.55), life:1, red:Math.random()<.18});
+        if(puffs.length > 90) puffs.splice(0, puffs.length-90);
+        lastX = e.clientX; lastY = e.clientY;
+      }
+    } else { lastX = e.clientX; lastY = e.clientY; }
+  }, {passive:true});
+  function frame(now){
     ctx.clearRect(0,0,w,h);
     const dark = document.documentElement.dataset.theme === "dark";
     for(const p of pts){
-      p.x += p.vx; p.y += p.vy;
-      if(p.x<0||p.x>w) p.vx *= -1;
-      if(p.y<0||p.y>h) p.vy *= -1;
+      p.x += p.vx + Math.sin(now/2400 + p.tw)*.08; p.y += p.vy;
+      if(p.y < -6){ p.y = h+6; p.x = Math.random()*w; }
+      if(p.x < -6) p.x = w+6; if(p.x > w+6) p.x = -6;
+      const a = .16 + .16*Math.abs(Math.sin(now/1600 + p.tw));
       ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle = p.red ? "rgba(207,46,46,.35)" : (dark ? "rgba(127,214,168,.32)" : "rgba(10,107,60,.28)");
+      ctx.fillStyle = p.red ? `rgba(207,46,46,${a})` : (dark ? `rgba(127,214,168,${a})` : `rgba(10,107,60,${a})`);
       ctx.fill();
     }
-    for(let i=0;i<pts.length;i++) for(let j=i+1;j<pts.length;j++){
-      const a=pts[i], b=pts[j], dx=a.x-b.x, dy=a.y-b.y, d=dx*dx+dy*dy;
-      if(d<15000){
-        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
-        ctx.strokeStyle = dark ? "rgba(127,214,168,.07)" : "rgba(10,107,60,.07)";
-        ctx.lineWidth = 1; ctx.stroke();
-      }
+    puffs = puffs.filter(p=>p.life > 0);
+    for(const p of puffs){
+      p.x += p.vx; p.y += p.vy; p.r += .55; p.life -= .016;
+      const g = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
+      const col = p.red ? "207,46,46" : (dark ? "127,214,168" : "47,174,107");
+      g.addColorStop(0, `rgba(${col},${.13*p.life})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
     }
     raf = requestAnimationFrame(frame);
   }
-  resize(); frame();
+  resize(); raf = requestAnimationFrame(frame);
   addEventListener("resize", resize);
   document.addEventListener("visibilitychange", ()=>{
     if(document.hidden){ cancelAnimationFrame(raf); raf = null; }
-    else if(!raf) frame();
+    else if(!raf) raf = requestAnimationFrame(frame);
   });
 })();
 
-/* ================= loading sampai masuk beranda (tanpa suara) ================= */
+/* ================= loading sampai masuk beranda ================= */
 (function loader(){
   const fill = $("#loaderFill"), pct = $("#loaderPct"), box = $("#loader");
   const status = $("#loaderStatus"), enter = $("#loaderEnter");
