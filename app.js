@@ -127,7 +127,7 @@ function viewHome(){
   <section class="hero hero-night room-stage">
    <div class="hero-sticky">
     <div class="room-render" aria-hidden="true">
-      <img class="room-frame room-frame-a" src="assets/ruang3d/frame-00.webp" alt="" decoding="async" fetchpriority="high">
+      <img class="room-frame room-frame-a" src="assets/ruang3d/frame-07.webp" alt="" decoding="async" fetchpriority="high">
       <img class="room-frame room-frame-b" alt="" decoding="async">
       <div class="room-vignette"></div>
     </div>
@@ -690,9 +690,9 @@ function initHeroParticles(){
     const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
     cx += (tx-cx)*damp; cy += (ty-cy)*damp;
     const scrollP = reduced ? 0 : roomProgressValue;
-    const yaw=cx*.26 + Math.sin(scrollP*Math.PI*2)*.96, pitch=-cy*.14 + Math.sin(scrollP*Math.PI)*.05;
+    const yaw=cx*.16 + Math.sin(scrollP*Math.PI*2)*.56, pitch=-cy*.08 + Math.sin(scrollP*Math.PI)*.025;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.08), ox=W*.5+cx*12, oy=H*(.45+scrollP*.02)+cy*9;
+    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.035), ox=W*.5+cx*7, oy=H*(.45+scrollP*.008)+cy*5;
     const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     ctx.clearRect(0,0,W,H);
     // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
@@ -795,6 +795,7 @@ function initHeroParticles(){
 /* ============ scroll masuk ruangan 3D: satu variabel, transform/opacity saja ============ */
 let roomScrollCleanup = null;
 const ROOM_FRAMES = 40;
+const ROOM_FRAME_START = 7, ROOM_FRAME_END = 29; // subset tengah: orbit efektif ±169°, bukan 300°
 function initRoomScroll(){
   if(roomScrollCleanup){ roomScrollCleanup(); roomScrollCleanup = null; }
   const stage = document.querySelector(".room-stage");
@@ -817,20 +818,22 @@ function initRoomScroll(){
   function nearestLoaded(i){
     if(loaded[i]) return i;
     for(let d=1; d<ROOM_FRAMES; d++){
-      if(i-d>=0 && loaded[i-d]) return i-d;
-      if(i+d<ROOM_FRAMES && loaded[i+d]) return i+d;
+      if(i-d>=ROOM_FRAME_START && loaded[i-d]) return i-d;
+      if(i+d<=ROOM_FRAME_END && loaded[i+d]) return i+d;
     }
     return -1;
   }
   let current = 0, target = 0, raf = null, visible = true, last = performance.now();
   let shownA = -1, shownB = -1;
-  function apply(p, force){
+  function apply(rawP, force){
+    // easing sangat lembut di ujung perjalanan, tanpa mempercepat tengah secara berarti
+    const p = rawP + .18*((rawP*rawP*(3-2*rawP)) - rawP);
     roomProgressValue = p;
     stage.style.setProperty("--room-progress", p.toFixed(4));
     stage.classList.toggle("room-entered", p > .3);
     stage.classList.toggle("room-deep", p > .72);
     if(!imgA || !imgB) return;
-    const f = p*(ROOM_FRAMES-1), i0 = Math.floor(f), i1 = Math.min(ROOM_FRAMES-1, i0+1), mix = f-i0;
+    const f = ROOM_FRAME_START + p*(ROOM_FRAME_END-ROOM_FRAME_START), i0 = Math.floor(f), i1 = Math.min(ROOM_FRAME_END, i0+1), mix = f-i0;
     const a = nearestLoaded(i0), b = nearestLoaded(i1);
     if(a>=0 && (force || a!==shownA)){ imgA.src = src(a); shownA=a; }
     if(b>=0 && (force || b!==shownB)){ imgB.src = src(b); shownB=b; }
@@ -847,10 +850,14 @@ function initRoomScroll(){
     if(destroyed || !visible || document.hidden) return;
     const dt = Math.min(.05, Math.max(.001,(now-last)/1000)); last = now;
     readTarget();
-    // lerp frame-rate independent: scroll pelan=orbit pelan, cepat=cepat,
-    // berhenti=inersia halus sesaat lalu diam, scroll naik=orbit mundur.
-    const k = 1 - Math.exp(-dt*7.5);
-    current += (target-current)*k;
+    // Damping lembut + batas kecepatan sudut: orbit efektif ±169°, jadi
+    // 0,20 progress/detik ≈ 34°/detik maksimum. Scroll cepat tidak melompat,
+    // arah tetap mengikuti scroll dan berhenti dengan inersia halus.
+    const k = 1 - Math.exp(-dt*3.2);
+    let step = (target-current)*k;
+    const maxStep = .20*dt;
+    step = Math.max(-maxStep, Math.min(maxStep, step));
+    current += step;
     if(Math.abs(target-current) < .00035) current = target;
     apply(current);
     if(current !== target) raf = requestAnimationFrame(tick);
@@ -861,24 +868,24 @@ function initRoomScroll(){
     raf = requestAnimationFrame(tick);
   }
   // preload bertahap: kunci dulu, sisanya idle — tidak memblokir Masuk
-  [0,12,24,36,47].forEach(loadFrame);
+  [7,13,18,24,29].forEach(loadFrame);
   if(!reduced){
-    let next = 0;
+    let next = ROOM_FRAME_START;
     const fill = ()=>{
       if(destroyed) return;
       let n = 0;
-      while(next < ROOM_FRAMES && n < 4){ if(!imgs[next]){ loadFrame(next); n++; } next++; }
-      if(next < ROOM_FRAMES) (window.requestIdleCallback || (cb=>setTimeout(cb,180)))(fill);
+      while(next <= ROOM_FRAME_END && n < 4){ if(!imgs[next]){ loadFrame(next); n++; } next++; }
+      if(next <= ROOM_FRAME_END) (window.requestIdleCallback || (cb=>setTimeout(cb,180)))(fill);
     };
     setTimeout(fill, 900);
   } else {
-    loadFrame(24);
+    loadFrame(18);
   }
   readTarget(); current = reduced ? 0 : target;
   apply(reduced ? 0 : current, true);
   if(reduced){
     // fallback frame tengah statis di belakang hero
-    const iv = setInterval(()=>{ if(loaded[24]){ apply(24/(ROOM_FRAMES-1), true); clearInterval(iv); } }, 200);
+    const iv = setInterval(()=>{ if(loaded[18]){ apply(.5, true); clearInterval(iv); } }, 200);
     setTimeout(()=>clearInterval(iv), 6000);
     roomScrollCleanup = ()=>{ destroyed=true; clearInterval(iv); roomProgressValue=0; };
     return;

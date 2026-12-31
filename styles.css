@@ -967,3 +967,9 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 @keyframes roomCueIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:calc(1 - var(--room-progress) * 4);transform:translateX(-50%)}}
 @media(max-width:900px){.room-scroll-cue{bottom:20px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){body.entered .room-scroll-cue{animation:none;opacity:.9}}
+
+/* ===== orbitlembut: putaran lebih pelan, jarak scroll lebih panjang, anti-pusing ===== */
+.room-stage{height:340svh}
+.room-copy{transform:translate3d(0,calc((1 - var(--room-progress)) * 1.5vh),0)}
+@media(max-width:900px){.room-stage{height:300svh}}
+@media(prefers-reduced-motion:reduce){.room-stage{height:auto;min-height:100svh}}
