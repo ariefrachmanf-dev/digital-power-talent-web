@@ -513,7 +513,7 @@ body.gate-lock{overflow:hidden}
 body.gate-lock .site-header,body.gate-lock main,body.gate-lock .site-footer,
 body.gate-lock .chat-fab,body.gate-lock .chat-panel,body.gate-lock .skip-link{pointer-events:none!important}
 body:not(.entered) #ambient{z-index:301;opacity:.72}
-#loader{background:transparent;color:#fff;transition:visibility 0s 3.5s}
+#loader{position:fixed;inset:0;z-index:300;overflow:hidden;background:transparent;color:#fff;transition:visibility 0s 3.5s}
 #loader.done{visibility:hidden;pointer-events:none}
 .loader-veil{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(4,27,16,.58),rgba(7,77,43,.34) 46%,rgba(4,27,16,.52));
@@ -554,7 +554,7 @@ body:not(.entered) #ambient{z-index:301;opacity:.72}
   font-family:var(--font-head);font-weight:700;font-size:16px;letter-spacing:.04em;
   box-shadow:0 18px 42px rgba(0,0,0,.24);backdrop-filter:blur(10px);animation:none}
 .loader-enter:hover{transform:translateY(-3px);background:#fff;color:#074d2b}
-#loader.welcoming .loader-center{opacity:0;transform:translate(-37vw,-39dvh) scale(.34);filter:blur(2px);
+#loader.welcoming .loader-center{animation:none;opacity:0;transform:translate(-37vw,-39dvh) scale(.34);filter:blur(2px);
   transition:opacity 1.15s var(--ease) 1.35s,transform 2.7s var(--ease),filter 1.8s var(--ease)}
 #loader.welcoming .loader-bottom{opacity:0;transform:translateY(21px);pointer-events:none;visibility:hidden;
   transition:opacity .35s var(--ease),transform .35s var(--ease),visibility 0s .35s}
@@ -587,3 +587,9 @@ body.entered .hero-copy>*:nth-child(5){animation-delay:1.35s}
 .loader-mark img{width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 16px 30px rgba(0,0,0,.28))}
 .hero-arch img{width:92px;height:auto;object-fit:contain;margin:0 auto}
 @media(max-width:640px){.brand-mark img{width:40px;height:31px}.loader-mark{width:88px}}
+
+/* perbaikan render gerbang: loader fixed, matahari lembut, hero benar-benar masuk */
+.world-sun{width:min(34vw,390px);opacity:.72;background:radial-gradient(circle,rgba(255,255,255,.96) 0%,rgba(255,255,255,.55) 24%,color-mix(in srgb,var(--green) 14%,transparent) 52%,transparent 72%)}
+@keyframes enterHeader{from{opacity:0;transform:translateY(-21px)}to{opacity:1;transform:none}}
+@keyframes enterMain{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+body.entered .hero-card{opacity:1;transform:none}
