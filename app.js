@@ -145,7 +145,7 @@ function viewHome(){
       </div>
       <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
         <div class="hero-arch" aria-hidden="true">
-          <img src="logo-dpt.webp" alt="" width="384" height="301" loading="lazy">
+          <img src="logo-dpt.webp" alt="" width="92" height="72" style="width:92px;height:72px;object-fit:contain" loading="lazy">
         </div>
         <h3>Tiga pintu pertumbuhan</h3>
         <ul>
