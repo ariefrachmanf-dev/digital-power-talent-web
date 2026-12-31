@@ -127,8 +127,7 @@ function viewHome(){
   <section class="hero hero-night room-stage">
    <div class="hero-sticky">
     <div class="room-render" aria-hidden="true">
-      <img class="room-frame room-frame-a" src="assets/ruang3d/frame-07.webp" alt="" decoding="async" fetchpriority="high">
-      <img class="room-frame room-frame-b" alt="" decoding="async">
+      <img class="room-frame" src="assets/ruang3d/orbit-00.webp" alt="" decoding="async" fetchpriority="high">
       <div class="room-vignette"></div>
     </div>
     <div class="hero-glyph" aria-hidden="true">
@@ -639,7 +638,10 @@ document.addEventListener("keydown", e=>{
   if(cv) cv.remove();
 })();
 
-/* ============ glyph partikel logo tD: tilt 3D mengikuti mouse (tanpa trail) ============ */
+/* ============ glyph partikel logo tD: DIAM di tengah seperti matahari ============
+   Kamera/ruangan yang mengorbit saat scroll. Logo tidak yaw/pitch/tilt/
+   parallax/bergeser/berubah skala karena scroll atau mouse; partikel hanya
+   bergerak saat diacak pointer lalu pulang ke titik tetap yang sama. */
 let heroParticleCleanup = null;
 let roomProgressValue = 0;
 function initHeroParticles(){
@@ -649,7 +651,7 @@ function initHeroParticles(){
   const wrap = canvas.parentElement, fallback = wrap.querySelector(".particle-fallback");
   const ctx = canvas.getContext("2d");
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
-  let tx=0, ty=0, cx=0, cy=0, W=0, H=0;
+  let W=0, H=0;
   let px=-9999, py=-9999, pvx=0, pvy=0, pActive=false, lastPointer=0;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function build(img){
@@ -687,21 +689,15 @@ function initHeroParticles(){
   }
   function draw(now,dt){
     if(!points.length) return;
-    const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
-    cx += (tx-cx)*damp; cy += (ty-cy)*damp;
-    const scrollP = reduced ? 0 : roomProgressValue;
-    const yaw=cx*.16 + Math.sin(scrollP*Math.PI*2)*.56, pitch=-cy*.08 + Math.sin(scrollP*Math.PI)*.025;
-    const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.035), ox=W*.5+cx*7, oy=H*(.45+scrollP*.008)+cy*5;
-    const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
+    // Posisi + skala konstan selama stage (hanya berubah bila viewport resize).
+    const scale=Math.min(Math.max(W*.30,240),H*.54,560), ox=W*.5, oy=H*.45;
     ctx.clearRect(0,0,W,H);
     // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
     if(!reduced && dt>0){
       const idleMs = pActive ? now-lastPointer : 9999;
       const homeRamp = clamp((idleMs-250)/450,0,1);
-      const early = scrollP<.18 ? .52+.48*(scrollP/.18) : 1;
       const spring=38+48*homeRamp, dampF=Math.exp(-dt*(4.6+4.8*homeRamp));
-      const maxV=.92+.22*early, maxD=.23+.07*early;
+      const maxV=1.03, maxD=.27;
       for(const p of points){
         const hx=ox+p.hx*scale, hy=oy+p.hy*scale*.78;
         const sx=hx+p.dx*scale, sy2=hy+p.dy*scale;
@@ -710,9 +706,9 @@ function initHeroParticles(){
           const pointerSpeed=Math.hypot(pvx,pvy);
           if(dist<R && dist>0.01 && pointerSpeed>90){
             const fall=(1-dist/R), speed=Math.min(1.7,pointerSpeed/900);
-            const push=fall*(.28+speed*1.15)*early;
-            p.vx += ((ddx/dist)*push*1.55 + (-ddy/dist)*fall*speed*1.05)*dt + pvx*fall*dt*.00045*early;
-            p.vy += ((ddy/dist)*push*1.55 + (ddx/dist)*fall*speed*1.05)*dt + pvy*fall*dt*.00045*early;
+            const push=fall*(.28+speed*1.15)*.75;
+            p.vx += ((ddx/dist)*push*1.55 + (-ddy/dist)*fall*speed*1.05)*dt + pvx*fall*dt*.00034;
+            p.vy += ((ddy/dist)*push*1.55 + (ddx/dist)*fall*speed*1.05)*dt + pvy*fall*dt*.00034;
           }
         }
         p.vx += (-spring*p.dx)*dt; p.vy += (-spring*p.dy)*dt;
@@ -725,21 +721,19 @@ function initHeroParticles(){
       pvx*=Math.exp(-dt*7); pvy*=Math.exp(-dt*7);
       if(idleMs>250) pActive=false;
     }
+    // Proyeksi datar tetap: kedalaman z hanya memberi ukuran/alpha statis,
+    // tanpa rotasi yaw/pitch apa pun.
     const projected=points.map(p=>{
-      let x=p.hx+p.dx, y=p.hy+p.dy, z=p.z;
-      let x1=x*cyw+z*sy, z1=-x*sy+z*cyw;
-      let y1=y*cp-z1*sp, z2=y*sp+z1*cp;
-      const persp=1/(1+z2*.55);
-      return {sx:ox+x1*scale*persp,sy:oy+y1*scale*.78*persp,z:z2,p,persp};
+      const persp=1/(1+p.z*.55);
+      return {sx:ox+(p.hx+p.dx)*scale*persp,sy:oy+(p.hy+p.dy)*scale*.78*persp,z:p.z,p,persp};
     }).sort((a,b)=>b.z-a.z);
     for(const q of projected){
-      const p=q.p, shimmer=reduced?1:.82+.18*Math.sin(now/1500+p.phase);
+      const p=q.p;
       const depth=clamp(1-q.z*.85,.45,1.25);
       const r=Math.max(.55,p.size*q.persp*(p.core?1:.72));
-      ctx.globalAlpha=clamp(p.alpha*shimmer*depth,0,1);
+      ctx.globalAlpha=clamp(p.alpha*depth,0,1);
       ctx.fillStyle=p.red ? (p.core?"#ff6a5e":"#e23b32") : (p.core ? "#54e39a" : "#c9f7dc");
       ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
-      if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
     }
     ctx.globalAlpha=1;
   }
@@ -755,8 +749,7 @@ function initHeroParticles(){
     last=performance.now(); raf=requestAnimationFrame(frame);
   }
   const onMove=e=>{
-    tx=clamp((e.clientX/innerWidth)*2-1,-1,1);
-    ty=clamp((e.clientY/innerHeight)*2-1,-1,1);
+    // Pointer hanya mengacak partikel; tidak menggerakkan logo sebagai kesatuan.
     const rect=canvas.getBoundingClientRect(), now=performance.now();
     const nx=e.clientX-rect.left, ny=e.clientY-rect.top;
     if(pActive && now>lastPointer){
@@ -765,7 +758,7 @@ function initHeroParticles(){
     }
     px=nx; py=ny; pActive=true; lastPointer=now;
   };
-  const onLeave=()=>{ tx=0; ty=0; };
+  const onLeave=()=>{ pActive=false; };
   const io=new IntersectionObserver(en=>{visible=en[0].isIntersecting; startFrame();},{threshold:.05});
   io.observe(wrap);
   const img=new Image();
@@ -794,37 +787,39 @@ function initHeroParticles(){
 
 /* ============ scroll masuk ruangan 3D: satu variabel, transform/opacity saja ============ */
 let roomScrollCleanup = null;
-const ROOM_FRAMES = 40;
-const ROOM_FRAME_START = 7, ROOM_FRAME_END = 29; // subset tengah: orbit efektif ±169°, bukan 300°
+const ROOM_FRAMES = 92; // orbit-00..91, jarak sudut antarframe <=2,5°: swap tanpa crossfade tetap halus
 function initRoomScroll(){
   if(roomScrollCleanup){ roomScrollCleanup(); roomScrollCleanup = null; }
   const stage = document.querySelector(".room-stage");
   roomProgressValue = 0;
   if(!stage) return;
-  const imgA = stage.querySelector(".room-frame-a");
-  const imgB = stage.querySelector(".room-frame-b");
+  const img = stage.querySelector(".room-frame");
   const clamp01 = v => Math.max(0, Math.min(1, v));
-  const src = i => `assets/ruang3d/frame-${String(i).padStart(2,"0")}.webp`;
+  const src = i => `assets/ruang3d/orbit-${String(i).padStart(2,"0")}.webp`;
   const loaded = new Array(ROOM_FRAMES).fill(false);
   const imgs = new Array(ROOM_FRAMES).fill(null);
   let destroyed = false;
   function loadFrame(i){
     if(imgs[i] || destroyed) return;
     const im = new Image(); imgs[i] = im;
-    im.onload = ()=>{ loaded[i]=true; apply(current,true); };
+    im.decoding = "async";
+    im.onload = ()=>{
+      const done = ()=>{ loaded[i]=true; apply(current,true); };
+      if(im.decode) im.decode().then(done).catch(done); else done();
+    };
     im.onerror = ()=>{ loaded[i]=false; };
     im.src = src(i);
   }
   function nearestLoaded(i){
     if(loaded[i]) return i;
     for(let d=1; d<ROOM_FRAMES; d++){
-      if(i-d>=ROOM_FRAME_START && loaded[i-d]) return i-d;
-      if(i+d<=ROOM_FRAME_END && loaded[i+d]) return i+d;
+      if(i-d>=0 && loaded[i-d]) return i-d;
+      if(i+d<ROOM_FRAMES && loaded[i+d]) return i+d;
     }
     return -1;
   }
   let current = 0, target = 0, raf = null, visible = true, last = performance.now();
-  let shownA = -1, shownB = -1;
+  let shown = -1;
   function apply(rawP, force){
     // easing sangat lembut di ujung perjalanan, tanpa mempercepat tengah secara berarti
     const p = rawP + .18*((rawP*rawP*(3-2*rawP)) - rawP);
@@ -832,13 +827,14 @@ function initRoomScroll(){
     stage.style.setProperty("--room-progress", p.toFixed(4));
     stage.classList.toggle("room-entered", p > .3);
     stage.classList.toggle("room-deep", p > .72);
-    if(!imgA || !imgB) return;
-    const f = ROOM_FRAME_START + p*(ROOM_FRAME_END-ROOM_FRAME_START), i0 = Math.floor(f), i1 = Math.min(ROOM_FRAME_END, i0+1), mix = f-i0;
-    const a = nearestLoaded(i0), b = nearestLoaded(i1);
-    if(a>=0 && (force || a!==shownA)){ imgA.src = src(a); shownA=a; }
-    if(b>=0 && (force || b!==shownB)){ imgB.src = src(b); shownB=b; }
-    imgB.style.opacity = (a>=0 && b>=0 && a!==b) ? mix.toFixed(3) : "0";
+    if(!img) return;
+    // Satu frame terdekat saja, swap langsung tanpa blend/crossfade antarframe
+    // (blend dua frame = berbayang/blur dan bikin pusing).
+    const want = Math.round(p*(ROOM_FRAMES-1));
+    const a = nearestLoaded(want);
+    if(a>=0 && (force || a!==shown)){ img.src = src(a); shown=a; }
     stage.classList.toggle("room-render-ready", a>=0);
+    queueAround(want);
   }
   function readTarget(){
     const rect = stage.getBoundingClientRect();
@@ -867,25 +863,30 @@ function initRoomScroll(){
     last = performance.now();
     raf = requestAnimationFrame(tick);
   }
-  // preload bertahap: kunci dulu, sisanya idle — tidak memblokir Masuk
-  [7,13,18,24,29].forEach(loadFrame);
-  if(!reduced){
-    let next = ROOM_FRAME_START;
-    const fill = ()=>{
+  // preload/decode bertahap prioritas sekitar progress: kunci dulu, lalu
+  // melebar dari posisi scroll sekarang saat idle — tidak memblokir Masuk.
+  [0,12,24,36,46,60,72,84,91].forEach(loadFrame);
+  let fillScheduled = false;
+  function queueAround(center){
+    if(reduced || destroyed || fillScheduled) return;
+    fillScheduled = true;
+    (window.requestIdleCallback || (cb=>setTimeout(cb,160)))(()=>{
+      fillScheduled = false;
       if(destroyed) return;
       let n = 0;
-      while(next <= ROOM_FRAME_END && n < 4){ if(!imgs[next]){ loadFrame(next); n++; } next++; }
-      if(next <= ROOM_FRAME_END) (window.requestIdleCallback || (cb=>setTimeout(cb,180)))(fill);
-    };
-    setTimeout(fill, 900);
-  } else {
-    loadFrame(18);
+      for(let d=0; d<ROOM_FRAMES && n<6; d++){
+        for(const i of [center-d, center+d]){
+          if(i>=0 && i<ROOM_FRAMES && !imgs[i] && n<6){ loadFrame(i); n++; }
+        }
+      }
+    });
   }
+  if(reduced) loadFrame(46);
   readTarget(); current = reduced ? 0 : target;
   apply(reduced ? 0 : current, true);
   if(reduced){
     // fallback frame tengah statis di belakang hero
-    const iv = setInterval(()=>{ if(loaded[18]){ apply(.5, true); clearInterval(iv); } }, 200);
+    const iv = setInterval(()=>{ if(loaded[46]){ apply(.5, true); clearInterval(iv); } }, 200);
     setTimeout(()=>clearInterval(iv), 6000);
     roomScrollCleanup = ()=>{ destroyed=true; clearInterval(iv); roomProgressValue=0; };
     return;

@@ -863,7 +863,6 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 .room-render{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;
   opacity:calc((var(--room-progress) - .04) * 3.2)}
 .room-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.room-frame-b{opacity:0}
 .room-vignette{position:absolute;inset:0;background:radial-gradient(ellipse 90% 80% at 50% 46%,transparent 55%,rgba(1,10,6,.55) 100%)}
 .room-stage .hero-scene{opacity:calc(1 - var(--room-progress) * 2.6)}
 .room-stage .hero-glyph{position:absolute;inset:0;width:100%;height:100%;z-index:3;opacity:1;transform:none;pointer-events:none}
@@ -886,8 +885,7 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 
 /* model3d2: frame full-bleed tanpa panel hitam kanan, sharpening ringan */
 .room-render{inset:0;width:100%;height:100%}
-.room-frame{width:100%;height:100%;object-fit:cover;object-position:42% 50%;
-  transform:scale(1.12) translateX(-2.6%);filter:contrast(1.07) saturate(1.06) brightness(1.02)}
+.room-frame{width:100%;height:100%;object-fit:cover;object-position:center}
 .room-vignette{background:linear-gradient(90deg,rgba(1,10,6,.20),transparent 22%,transparent 78%,rgba(1,10,6,.12)),radial-gradient(ellipse 95% 85% at 50% 46%,transparent 62%,rgba(1,10,6,.42) 100%)}
 .room-stage .hero-glyph{inset:0;width:100%;height:100%}
 .room-stage .hero-particle-wrap{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0}
@@ -973,3 +971,8 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 .room-copy{transform:translate3d(0,calc((1 - var(--room-progress)) * 1.5vh),0)}
 @media(max-width:900px){.room-stage{height:300svh}}
 @media(prefers-reduced-motion:reduce){.room-stage{height:auto;min-height:100svh}}
+
+/* ===== orbitjernih: satu frame tajam, tanpa crossfade/scale/filter blur ===== */
+.room-frame{object-fit:cover;object-position:center;transform:none;filter:none;opacity:1}
+body.entered main{animation:roomEnterJernih .95s var(--ease) both}
+@keyframes roomEnterJernih{from{opacity:0}to{opacity:1}}
