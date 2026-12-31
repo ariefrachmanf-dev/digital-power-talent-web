@@ -130,11 +130,23 @@ function marqueeBlock(){
 /* ================= views ================= */
 function viewHome(){
   return `
-  <section class="hero">
-    <div class="hero-word" aria-hidden="true">DPT</div>
+  <section class="hero hero-night">
+    <div class="hero-scene" aria-hidden="true">
+      <div class="hero-stars"></div>
+      <div class="hero-cloud cloud-a"></div>
+      <div class="hero-cloud cloud-b"></div>
+      <svg class="hero-horizon" viewBox="0 0 1440 220" preserveAspectRatio="none" focusable="false">
+        <path d="M0 168 L54 150 L92 164 L128 128 L164 158 L214 142 L258 166 L306 118 L344 152 L392 136 L438 164 L486 126 L528 156 L574 140 L622 168 L674 132 L718 160 L766 144 L812 170 L862 124 L906 156 L954 138 L1002 166 L1050 130 L1094 158 L1142 142 L1190 168 L1238 128 L1282 156 L1330 140 L1376 164 L1440 146 L1440 220 L0 220 Z"/>
+      </svg>
+      <div class="hero-water"></div>
+      <div class="hero-reflection"></div>
+    </div>
+    <div class="hero-glyph" aria-hidden="true">
+      <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
+    </div>
     <div class="hero-inner">
       <div class="hero-copy">
-        <p class="eyebrow">${t("heroEyebrow")}</p>
+        <p class="hero-kicker">${t("heroEyebrow")}</p>
         <h1>${t("heroTitle")}</h1>
         <p class="hero-sub">${t("heroSub")}</p>
         <div class="hero-cta">
@@ -144,9 +156,6 @@ function viewHome(){
         <p class="hero-scroll" aria-hidden="true"><span></span> Gulir untuk menjelajah</p>
       </div>
       <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
-        <div class="hero-arch" aria-hidden="true">
-          <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="220" height="172" loading="lazy"></div>
-        </div>
         <h3>Tiga pintu pertumbuhan</h3>
         <ul>
           <li><span><strong>Digital Fundraising</strong> — strategi, halaman donasi, dan pembayaran yang rapi.</span></li>
@@ -157,7 +166,7 @@ function viewHome(){
     </div>
   </section>
 
-  <section class="section section-tight">
+  <section class="section section-tight home-services">
     <p class="eyebrow reveal">Layanan Utama</p>
     <h2 class="reveal">Satu mitra untuk fundraising, marketing, dan IT</h2>
     <p class="lead reveal">Fokus kami jelas: membantu organisasi sosial dan bisnis bertumbuh secara profesional, tepercaya, dan berintegritas.</p>
@@ -486,6 +495,7 @@ function render(){
   let matched = null, m = null;
   for(const r of ROUTES){ const mm = path.match(r.re); if(mm){ matched = r; m = mm; break; } }
   const main = $("#main");
+  document.body.classList.toggle("route-home", path === "/");
   if(matched){ document.title = matched.title; main.innerHTML = matched.view(m); }
   else { document.title = "Halaman Tidak Ditemukan — PT. Digital Power Talent"; main.innerHTML = viewNotFound(); }
   main.classList.remove("view-enter"); void main.offsetWidth; main.classList.add("view-enter");
@@ -660,7 +670,7 @@ function initHeroParticles(){
   if(!canvas) return;
   const wrap = canvas.parentElement, fallback = wrap.querySelector(".particle-fallback");
   const ctx = canvas.getContext("2d");
-  const world = document.querySelector("#world");
+  const scene = document.querySelector(".hero-scene");
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let tx=0, ty=0, cx=0, cy=0, W=0, H=0;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -676,14 +686,14 @@ function initHeroParticles(){
       if(a>42) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
     }
     if(raw.length<80) return false;
-    const target = innerWidth<680 ? 900 : 1500;
+    const target = innerWidth<680 ? 760 : 1260;
     const step = Math.max(1, Math.floor(raw.length/target));
     points=[];
     for(let i=0;i<raw.length;i+=step){
       const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
       points.push({x:p.x+(Math.random()-.5)/sw,y:p.y+(Math.random()-.5)/sh,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1+Math.random()*2.6,phase:Math.random()*Math.PI*2,alpha:.55+p.a*.45});
     }
-    const haloN = innerWidth<680 ? 130 : 240;
+    const haloN = innerWidth<680 ? 140 : 240;
     for(let i=0;i<haloN;i++){
       const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.07+Math.random()*.24;
       points.push({x:p.x+Math.cos(ang)*d,y:p.y+Math.sin(ang)*d*.78,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
@@ -691,7 +701,7 @@ function initHeroParticles(){
     return true;
   }
   function resize(){
-    const rect=wrap.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1);
+    const rect=wrap.getBoundingClientRect(), dpr=Math.min(1.5,devicePixelRatio||1);
     W=Math.max(220,rect.width); H=Math.max(180,rect.height);
     canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -701,14 +711,14 @@ function initHeroParticles(){
     if(!points.length) return;
     const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
     cx += (tx-cx)*damp; cy += (ty-cy)*damp;
-    const yaw=cx*22*Math.PI/180, pitch=-cy*10*Math.PI/180;
+    const scrollP = reduced ? 0 : clamp(scrollY/Math.max(1,innerHeight*.9),0,1);
+    const yaw=cx*22*Math.PI/180 + scrollP*.55, pitch=-cy*10*Math.PI/180;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(W*.86,H*1.02)*breathe, ox=W/2+cx*24, oy=H/2+cy*16;
+    const scale=Math.min(W*.88,H*1.04)*breathe*(1+scrollP*.34), ox=W/2+cx*24, oy=H/2+cy*16-scrollP*H*.08;
     const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     ctx.clearRect(0,0,W,H);
-    const dark=document.documentElement.dataset.theme==="dark";
     const projected=points.map(p=>{
-      let x=p.x, y=p.y, z=p.z;
+      let x=p.x*(1+scrollP*.16), y=p.y*(1+scrollP*.10), z=p.z;
       let x1=x*cyw+z*sy, z1=-x*sy+z*cyw;
       let y1=y*cp-z1*sp, z2=y*sp+z1*cp;
       const persp=1/(1+z2*.55);
@@ -718,19 +728,24 @@ function initHeroParticles(){
       const p=q.p, shimmer=reduced?1:.82+.18*Math.sin(now/1500+p.phase);
       const depth=clamp(1-q.z*.85,.45,1.25);
       const r=Math.max(.55,p.size*q.persp*(p.core?1:.72));
-      ctx.globalAlpha=clamp(p.alpha*shimmer*depth,0,1);
-      ctx.fillStyle=p.red ? (p.core?"#ff5147":"#e23b32") : (p.core ? (dark?"#8ff0b6":"#16a35f") : (dark?"#dff7e8":"#0a6b3c"));
+      ctx.globalAlpha=clamp(p.alpha*shimmer*depth*(1-scrollP*.22),0,1);
+      ctx.fillStyle=p.red ? (p.core?"#ff6a5e":"#e23b32") : (p.core ? "#54e39a" : "#c9f7dc");
       ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
       if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
     }
     ctx.globalAlpha=1;
-    if(world && !reduced) world.style.transform=`translate3d(${-cx*22}px,${-cy*14}px,0) scale(1.045)`;
+    if(scene && !reduced) scene.style.transform=`translate3d(${-cx*14}px,${-cy*9}px,0) scale(1.04)`;
   }
   function frame(now){
-    if(destroyed) return;
+    raf=null;
+    if(destroyed || !visible || document.hidden) return;
     const dt=Math.min(.05,(now-last)/1000); last=now;
-    if(visible && !document.hidden) draw(now,dt);
+    draw(now,dt);
     raf=requestAnimationFrame(frame);
+  }
+  function startFrame(){
+    if(reduced || destroyed || raf || !visible || document.hidden || !points.length) return;
+    last=performance.now(); raf=requestAnimationFrame(frame);
   }
   const onMove=e=>{
     if(e.pointerType==="touch" && !e.buttons) return;
@@ -738,18 +753,19 @@ function initHeroParticles(){
     ty=clamp((e.clientY/innerHeight)*2-1,-1,1);
   };
   const onLeave=()=>{ tx=0; ty=0; };
-  const io=new IntersectionObserver(en=>{visible=en[0].isIntersecting;},{threshold:.05});
+  const io=new IntersectionObserver(en=>{visible=en[0].isIntersecting; startFrame();},{threshold:.05});
   io.observe(wrap);
   const img=new Image();
   img.onload=()=>{
     if(destroyed) return;
-    if(build(img)){ wrap.classList.add("particles-ready"); resize(); if(!reduced){ last=performance.now(); raf=requestAnimationFrame(frame);} }
+    if(build(img)){ wrap.classList.add("particles-ready"); resize(); startFrame(); }
   };
   img.onerror=()=>wrap.classList.remove("particles-ready");
   img.src="logo-dpt.webp";
   resize();
   if(!reduced){
     addEventListener("pointermove",onMove,{passive:true});
+    document.addEventListener("visibilitychange",startFrame);
     document.documentElement.addEventListener("pointerleave",onLeave);
     addEventListener("resize",resize);
   }
@@ -757,8 +773,9 @@ function initHeroParticles(){
     destroyed=true; io.disconnect();
     if(raf) cancelAnimationFrame(raf);
     removeEventListener("pointermove",onMove); removeEventListener("resize",resize);
+    document.removeEventListener("visibilitychange",startFrame);
     document.documentElement.removeEventListener("pointerleave",onLeave);
-    if(world) world.style.transform="";
+    if(scene) scene.style.transform="";
   };
 }
 

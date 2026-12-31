@@ -627,3 +627,129 @@ body.entered .hero-card{opacity:1;transform:none}
 .hero-card{padding-top:26px}
 @media(max-width:680px){.hero-particle-wrap{width:min(270px,78vw);height:210px;min-height:190px}}
 @media(prefers-reduced-motion:reduce){#world{transform:none}}
+
+/* ============================================================
+   Beranda malam editorial (adaptasi rasa referensi video):
+   lanskap hijau malam, glyph tD besar kanan, headline kiri-bawah.
+   Tanpa efek cahaya kursor; tanpa WebGL/blur mahal/backdrop besar.
+   ============================================================ */
+.hero-night{
+  min-height:100svh;max-width:none;overflow:hidden;isolation:isolate;color:#f4fbf6;
+  padding:104px clamp(20px,5.2vw,84px) 42px;
+  background:linear-gradient(180deg,#02120a 0%,#042417 42%,#07351f 68%,#041a10 100%);
+}
+.hero-scene{position:absolute;inset:-2%;z-index:0;pointer-events:none;will-change:transform;
+  background:
+    radial-gradient(ellipse 58% 42% at 74% 30%,rgba(84,227,154,.20),transparent 68%),
+    radial-gradient(ellipse 44% 30% at 18% 18%,rgba(255,255,255,.07),transparent 70%),
+    linear-gradient(180deg,#010d07 0%,#032014 44%,#06301d 70%,#03170e 100%)}
+.hero-stars{position:absolute;inset:0 0 34% 0;opacity:.72;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.9) 0 1px,transparent 1.6px),
+    radial-gradient(circle,rgba(201,247,220,.75) 0 1px,transparent 1.5px),
+    radial-gradient(circle,rgba(255,255,255,.55) 0 1.2px,transparent 1.8px);
+  background-size:173px 149px,251px 211px,337px 263px;
+  background-position:12px 22px,88px 64px,150px 18px}
+.hero-cloud{position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse at center,rgba(201,247,220,.13),rgba(201,247,220,.045) 46%,transparent 72%)}
+.cloud-a{width:58vw;height:24vh;left:-12vw;top:7vh}
+.cloud-b{width:52vw;height:22vh;right:-10vw;top:20vh;opacity:.8}
+.hero-horizon{position:absolute;left:0;right:0;bottom:17%;width:100%;height:24%;display:block}
+.hero-horizon path{fill:#010b06}
+.hero-water{position:absolute;left:0;right:0;bottom:0;height:19%;
+  background:
+    repeating-linear-gradient(180deg,rgba(201,247,220,.10) 0 1px,transparent 1px 13px),
+    linear-gradient(180deg,#062a19,#02120a 72%)}
+.hero-reflection{position:absolute;right:9%;bottom:2%;width:34%;height:17%;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(84,227,154,.28),rgba(255,106,94,.08) 42%,transparent 72%)}
+.hero-glyph{position:absolute;z-index:1;right:clamp(8px,4.5vw,72px);top:11vh;
+  width:min(40vw,560px);height:min(54svh,520px);pointer-events:none}
+.hero-night .hero-particle-wrap{width:100%;height:100%;min-height:0;margin:0}
+.hero-night .particle-fallback{width:min(440px,82%)}
+.hero-night .hero-inner{position:relative;z-index:2;display:block;width:100%;max-width:1440px;margin:0 auto;min-height:calc(100svh - 146px)}
+.hero-night .hero-copy{position:absolute;left:0;bottom:0;width:min(61.8%,820px);max-width:none}
+.hero-kicker{margin:0 0 10px;font-family:var(--font-head);font-style:italic;font-weight:500;
+  font-size:clamp(24px,3vw,42px);line-height:1.1;color:#c9f7dc}
+.hero-kicker::after{content:"";display:block;width:42px;height:3px;margin-top:14px;border-radius:99px;background:#ff5147}
+.hero-night h1{margin:0;font-size:clamp(52px,7.2vw,110px);line-height:.98;letter-spacing:-.035em;
+  font-weight:700;text-transform:uppercase;color:#fff}
+.hero-night h1 span{display:block}
+.hero-night h1 .dot{display:inline;color:#ff5147}
+.hero-night .hero-sub{margin:26px 0 0;max-width:52ch;color:rgba(244,251,246,.84);font-size:clamp(16px,1.35vw,20px)}
+.hero-night .hero-cta{margin-top:26px}
+.hero-night .btn-primary{background:#18a85f;color:#fff;box-shadow:none}
+.hero-night .btn-primary:hover{background:#54e39a;color:#032014}
+.hero-night .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.55);backdrop-filter:none}
+.hero-night .btn-ghost:hover{border-color:#54e39a;color:#c9f7dc;background:rgba(84,227,154,.08)}
+.hero-night .hero-scroll{margin-top:34px;color:rgba(244,251,246,.72)}
+.hero-night .hero-card{position:absolute;right:0;bottom:0;width:min(340px,32vw);padding:26px;
+  color:#f4fbf6;background:rgba(3,24,14,.72);border:1px solid rgba(201,247,220,.22);
+  border-radius:26px;backdrop-filter:none;box-shadow:none}
+.hero-night .hero-card h3{text-align:left;font-size:20px;margin-bottom:14px}
+.hero-night .hero-card li{color:rgba(244,251,246,.82);font-size:14px;line-height:1.55}
+.hero-night .hero-card li strong{color:#fff}
+
+/* header minimal di atas hero malam; kembali normal sesudah scroll */
+body.route-home .site-header:not(.scrolled){color:#fff}
+body.route-home .site-header:not(.scrolled) .brand,
+body.route-home .site-header:not(.scrolled) .main-nav a,
+body.route-home .site-header:not(.scrolled) .icon-btn{color:#fff}
+body.route-home .site-header:not(.scrolled) .brand strong{color:#54e39a}
+body.route-home .site-header:not(.scrolled) .main-nav a.active{color:#fff}
+body.route-home .site-header:not(.scrolled) .btn-header{background:transparent;color:#fff;border-color:rgba(255,255,255,.55);backdrop-filter:none}
+body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f;border-color:#18a85f}
+
+/* section layanan: editorial gelap + kartu arc ringan */
+.home-services{max-width:none;color:#f4fbf6;
+  padding-inline:max(20px,calc((100vw - 1440px)/2 + clamp(20px,6vw,96px)));
+  background:linear-gradient(180deg,#03170e,#062a19 58%,#041a10)}
+.home-services .eyebrow{color:#54e39a}
+.home-services h2{color:#fff;max-width:16ch}
+.home-services .lead{color:rgba(244,251,246,.78)}
+.home-services .doors-grid{perspective:1200px}
+.home-services .door-card{color:#f4fbf6;background:linear-gradient(180deg,rgba(84,227,154,.14),rgba(3,24,14,.72) 62%);
+  border-color:rgba(201,247,220,.22);backdrop-filter:none;box-shadow:none}
+.home-services .door-2{background:linear-gradient(180deg,rgba(255,106,94,.13),rgba(3,24,14,.72) 62%)}
+.home-services .door-card::after{background:radial-gradient(circle,rgba(201,247,220,.20),transparent 68%)}
+.home-services .door-card p{color:rgba(244,251,246,.78)}
+.home-services .door-icon svg{stroke:#54e39a}
+.home-services .door-2 .door-icon svg{stroke:#ff6a5e}
+.home-services .door-cta{color:#54e39a}
+.home-services .door-1.reveal.in{transform:rotateY(6deg) translateY(18px)}
+.home-services .door-2.reveal.in{transform:translateY(-10px)}
+.home-services .door-3.reveal.in{transform:rotateY(-6deg) translateY(18px)}
+@media(hover:hover) and (pointer:fine){
+  .home-services .door-card.reveal.in:hover{transform:translateY(-14px);border-color:#54e39a;box-shadow:none}
+}
+
+@media(max-width:1180px){
+  .hero-glyph{width:min(46vw,480px);top:12vh}
+  .hero-night .hero-copy{width:min(64%,720px)}
+  body.route-home .site-header:not(.scrolled) .main-nav{background:rgba(3,24,14,.96);border-color:rgba(201,247,220,.22);backdrop-filter:none}
+  body.route-home .site-header:not(.scrolled) .main-nav a{color:#f4fbf6}
+}
+@media(max-width:680px){
+  .hero-night{padding:92px 20px 34px;min-height:100svh}
+  .hero-glyph{right:50%;top:9svh;width:min(82vw,360px);height:38svh;transform:translateX(50%)}
+  .hero-night .hero-inner{min-height:calc(100svh - 126px)}
+  .hero-night .hero-copy{width:100%}
+  .hero-kicker{font-size:24px}
+  .hero-night h1{font-size:clamp(42px,13vw,58px);line-height:1}
+  .hero-night .hero-sub{font-size:16px;margin-top:18px}
+  .hero-night .hero-cta{margin-top:20px}
+  .hero-night .hero-cta .btn{min-height:50px;padding:12px 22px}
+  .hero-night .hero-scroll{margin-top:24px}
+  .hero-horizon{bottom:15%}
+  .home-services .door-1.reveal.in,.home-services .door-2.reveal.in,.home-services .door-3.reveal.in{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .hero-scene{transform:none!important}
+  .home-services .door-card.reveal.in{transform:none}
+}
+
+@media(max-width:900px){
+  .hero-glyph{top:10svh;height:38svh}
+  .hero-night .hero-inner{display:flex;flex-direction:column;justify-content:flex-end;padding-top:44svh}
+  .hero-night .hero-copy{position:static;width:100%}
+  .hero-night .hero-card{position:static;width:100%;margin-top:26px}
+}
