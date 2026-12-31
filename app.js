@@ -45,16 +45,10 @@ const ARTICLES = [
 const I18N = {
   id:{navHome:"Beranda",navAbout:"Tentang Kami",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
     footerTag:"Mitra transformasi digital untuk fundraising, marketing, dan solusi IT yang amanah, terukur, dan berdampak.",footerServices:"Layanan",footerCompany:"Perusahaan",footerContact:"Kontak",footerHours:"Senin–Jumat, 09.00–17.00 WIB",legalTerms:"Syarat & Ketentuan",legalPrivacy:"Kebijakan Privasi",
-    chatSub:"Jawaban cepat seputar layanan kami",chatSend:"Kirim",
-    heroEyebrow:"Di mana amanah bertemu data",heroTitle:'IDE BESAR<br>MENJADI SISTEM<br>YANG <span class="accent">BEKERJA</span><span class="dot">.</span>',
-    heroSub:"Kami membantu yayasan, organisasi sosial, lembaga, dan bisnis melalui digital fundraising, digital marketing, serta konsultasi dan solusi IT yang terukur.",
-    heroCta1:"Konsultasi via WhatsApp",heroCta2:"Lihat Layanan"},
+    chatSub:"Jawaban cepat seputar layanan kami",chatSend:"Kirim",},
   en:{navHome:"Home",navAbout:"About Us",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
     footerTag:"Your digital transformation partner for fundraising, marketing, and IT solutions that are trustworthy, measurable, and impactful.",footerServices:"Services",footerCompany:"Company",footerContact:"Contact",footerHours:"Monday–Friday, 09.00–17.00 WIB",legalTerms:"Terms & Conditions",legalPrivacy:"Privacy Policy",
-    chatSub:"Quick answers about our services",chatSend:"Send",
-    heroEyebrow:"Where integrity meets data",heroTitle:'BIG IDEAS<br>BECOME SYSTEMS<br>THAT <span class="accent">WORK</span><span class="dot">.</span>',
-    heroSub:"We help foundations, social organizations, institutions, and businesses through digital fundraising, digital marketing, and measurable IT consulting and solutions.",
-    heroCta1:"Consult via WhatsApp",heroCta2:"View Services"}
+    chatSub:"Quick answers about our services",chatSend:"Send"}
 };
 
 /* ================= util ================= */
@@ -132,45 +126,20 @@ function viewHome(){
   return `
   <section class="hero hero-night room-stage">
    <div class="hero-sticky">
-    <div class="hero-scene" aria-hidden="true">
-      <div class="hero-stars"></div>
-      <div class="hero-cloud cloud-a"></div>
-      <div class="hero-cloud cloud-b"></div>
-      <svg class="hero-horizon" viewBox="0 0 1440 220" preserveAspectRatio="none" focusable="false">
-        <path d="M0 168 L54 150 L92 164 L128 128 L164 158 L214 142 L258 166 L306 118 L344 152 L392 136 L438 164 L486 126 L528 156 L574 140 L622 168 L674 132 L718 160 L766 144 L812 170 L862 124 L906 156 L954 138 L1002 166 L1050 130 L1094 158 L1142 142 L1190 168 L1238 128 L1282 156 L1330 140 L1376 164 L1440 146 L1440 220 L0 220 Z"/>
-      </svg>
-      <div class="hero-water"></div>
-      <div class="hero-reflection"></div>
+    <div class="room-render" aria-hidden="true">
+      <img class="room-frame room-frame-a" src="assets/ruang3d/frame-00.webp" alt="" decoding="async" fetchpriority="high">
+      <img class="room-frame room-frame-b" alt="" decoding="async">
+      <div class="room-vignette"></div>
     </div>
     <div class="hero-glyph" aria-hidden="true">
       <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
     </div>
-    <div class="room-render" aria-hidden="true">
-      <img class="room-frame room-frame-a" alt="" decoding="async">
-      <img class="room-frame room-frame-b" alt="" decoding="async">
-      <div class="room-vignette"></div>
+    <div class="room-welcome">
+      <h1>Selamat datang di<br>Digital Power Talent</h1>
+      <p class="room-welcome-sub">Ruang bertumbuh untuk amanah, data, dan dampak.</p>
     </div>
     <div class="room-copy" aria-hidden="true"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
-    <div class="hero-inner">
-      <div class="hero-copy">
-        <p class="hero-kicker">${t("heroEyebrow")}</p>
-        <h1>${t("heroTitle")}</h1>
-        <p class="hero-sub">${t("heroSub")}</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="${WA}" target="_blank" rel="noopener">${t("heroCta1")}</a>
-          <a class="btn btn-ghost" href="#/layanan">${t("heroCta2")}</a>
-        </div>
-        <p class="hero-scroll" aria-hidden="true"><span></span> Gulir untuk menjelajah</p>
-      </div>
-      <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
-        <h3>Tiga pintu pertumbuhan</h3>
-        <ul>
-          <li><span><strong>Digital Fundraising</strong> — strategi, halaman donasi, dan pembayaran yang rapi.</span></li>
-          <li><span><strong>Digital Marketing</strong> — konten dan kampanye berbasis data.</span></li>
-          <li><span><strong>Konsultasi &amp; IT Solutions</strong> — sistem aman dan infrastruktur tertata.</span></li>
-        </ul>
-      </aside>
-    </div>
+    <p class="room-scroll-cue" aria-hidden="true"><span></span>Gulir untuk mengitari logo</p>
    </div>
   </section>
 
@@ -679,7 +648,6 @@ function initHeroParticles(){
   if(!canvas) return;
   const wrap = canvas.parentElement, fallback = wrap.querySelector(".particle-fallback");
   const ctx = canvas.getContext("2d");
-  const scene = document.querySelector(".hero-scene");
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let tx=0, ty=0, cx=0, cy=0, W=0, H=0;
   let px=-9999, py=-9999, pvx=0, pvy=0, pActive=false, lastPointer=0;
@@ -724,7 +692,7 @@ function initHeroParticles(){
     const scrollP = reduced ? 0 : roomProgressValue;
     const yaw=cx*.26 + Math.sin(scrollP*Math.PI*2)*.96, pitch=-cy*.14 + Math.sin(scrollP*Math.PI)*.05;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.08), ox=W*(.66-scrollP*.16)+cx*12, oy=H*(.45+scrollP*.02)+cy*9;
+    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.08), ox=W*.5+cx*12, oy=H*(.45+scrollP*.02)+cy*9;
     const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     ctx.clearRect(0,0,W,H);
     // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
@@ -770,7 +738,6 @@ function initHeroParticles(){
       if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
     }
     ctx.globalAlpha=1;
-    if(scene && !reduced) scene.style.transform=`translate3d(${-cx*14}px,${-cy*9-scrollP*34}px,0) scale(${1.04-scrollP*.13})`;
   }
   function frame(now){
     raf=null;
@@ -817,7 +784,6 @@ function initHeroParticles(){
     removeEventListener("pointermove",onMove); removeEventListener("resize",resize);
     document.removeEventListener("visibilitychange",startFrame);
     document.documentElement.removeEventListener("pointerleave",onLeave);
-    if(scene) scene.style.transform="";
   };
 }
 
@@ -949,11 +915,14 @@ function initRoomScroll(){
     enter.disabled = true;
     box.classList.add("welcoming");
     document.body.classList.add("entered");
+    // langsung ke ruangan: scroll orbit + acak partikel aktif sejak klik,
+    // sambutan hanya lapisan teks singkat di atas ruangan.
+    document.body.classList.remove("gate-lock");
+    setTimeout(() => document.body.classList.add("welcomed"), reduced ? 1600 : 2900);
     setTimeout(() => {
       box.classList.add("done");
       box.remove();
-      document.body.classList.remove("gate-lock");
-    }, reduced ? 60 : 3450);
+    }, reduced ? 60 : 1050);
   };
   enter.addEventListener("click", finish, {once:true});
   box.addEventListener("pointermove", e => {
