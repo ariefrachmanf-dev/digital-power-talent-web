@@ -682,10 +682,11 @@ document.addEventListener("keydown", e=>{
     mouse.x += (mouse.tx-mouse.x)*0.16;
     mouse.y += (mouse.ty-mouse.y)*0.16;
     if(mouse.active>0.01 && Math.hypot(mouse.x-px,mouse.y-py)>0.35){
-      trail.unshift({x:mouse.x,y:mouse.y,life:1});
-      if(trail.length>76) trail.pop();
+      const steps=Math.max(1,Math.ceil(Math.hypot(mouse.x-px,mouse.y-py)/5));
+      for(let k=steps;k>=1;k--) trail.unshift({x:px+(mouse.x-px)*k/steps,y:py+(mouse.y-py)*k/steps,life:1});
+      if(trail.length>220) trail.length=220;
     }
-    for(let i=trail.length-1;i>=0;i--){ trail[i].life-=0.0085; if(trail[i].life<=0) trail.splice(i,1); }
+    for(let i=trail.length-1;i>=0;i--){ trail[i].life-=0.006; if(trail[i].life<=0) trail.splice(i,1); }
     if(trail.length>1 && mouse.active>0.01){
       ctx.save(); ctx.globalCompositeOperation = dark ? "screen" : "multiply"; ctx.lineCap="round"; ctx.lineJoin="round";
       for(let pass=0;pass<3;pass++){
