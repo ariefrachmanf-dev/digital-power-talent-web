@@ -762,3 +762,94 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 .hero-night h1{white-space:nowrap}
 @media(max-width:900px){.hero-night h1{white-space:normal}}
 .hero-night h1 .accent{display:inline;color:#54e39a}
+
+/* ============================================================
+   Scroll masuk ruangan 3D (CSS perspective, tanpa WebGL).
+   Kamera = .room-camera maju; semua gerak transform/opacity.
+   ============================================================ */
+.room-stage{--room-progress:0;height:245svh;min-height:0;padding:0;overflow:visible}
+.hero-sticky{position:sticky;top:0;height:100svh;min-height:0;overflow:hidden;isolation:isolate;
+  padding:104px clamp(20px,5.2vw,84px) 42px;
+  background:linear-gradient(180deg,#02120a 0%,#042417 42%,#07351f 68%,#041a10 100%)}
+.room-stage .hero-scene{opacity:calc(1 - var(--room-progress) * 1.45)}
+.room-stage .hero-glyph{z-index:2;opacity:calc(1 - var(--room-progress) * 1.25);
+  transform:translate3d(calc(var(--room-progress) * 9vw),calc(var(--room-progress) * -7vh),0) scale(calc(1 + var(--room-progress) * .28))}
+.room-stage .hero-inner{z-index:4;pointer-events:none}
+.room-stage .hero-copy{opacity:calc(1 - var(--room-progress) * 2.15);
+  transform:translate3d(calc(var(--room-progress) * -7vw),calc(var(--room-progress) * 9vh),0) scale(calc(1 - var(--room-progress) * .08))}
+.room-stage .hero-card{opacity:calc(1 - var(--room-progress) * 3.1);
+  transform:translate3d(calc(var(--room-progress) * 8vw),calc(var(--room-progress) * 10vh),0)}
+.room-stage .hero-cta a{pointer-events:auto}
+.room-stage.room-entered .hero-cta a{pointer-events:none}
+
+.room3d{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;
+  perspective:880px;perspective-origin:50% 46%;
+  opacity:calc((var(--room-progress) - .08) * 2.4)}
+.room-camera{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform;
+  transform:translate3d(0,calc(var(--room-progress) * 2vh),calc(var(--room-progress) * 330px)) scale(calc(.82 + var(--room-progress) * .30))}
+.room-plane{position:absolute;backface-visibility:hidden}
+.room-back{inset:9% 13% 12%;transform:translateZ(-430px);
+  background:
+    radial-gradient(ellipse 52% 38% at 66% 30%,rgba(84,227,154,.24),transparent 70%),
+    radial-gradient(ellipse 34% 28% at 28% 22%,rgba(255,106,94,.10),transparent 72%),
+    linear-gradient(180deg,#0a3d24 0%,#062a19 58%,#03170e 100%);
+  border:1px solid rgba(201,247,220,.20)}
+.room-left,.room-right{top:-8%;bottom:-8%;width:52%;
+  background:
+    repeating-linear-gradient(90deg,rgba(201,247,220,.075) 0 1px,transparent 1px 92px),
+    linear-gradient(90deg,#010b06,#07351f 72%,#0a4529)}
+.room-left{left:0;transform-origin:left center;transform:rotateY(71deg)}
+.room-right{right:0;transform-origin:right center;transform:rotateY(-71deg);
+  background:
+    repeating-linear-gradient(90deg,rgba(201,247,220,.075) 0 1px,transparent 1px 92px),
+    linear-gradient(270deg,#010b06,#07351f 72%,#0a4529)}
+.room-floor,.room-ceiling{left:-12%;right:-12%;height:52%}
+.room-floor{bottom:0;transform-origin:center bottom;transform:rotateX(71deg);
+  background:
+    repeating-linear-gradient(90deg,rgba(201,247,220,.10) 0 1px,transparent 1px 110px),
+    repeating-linear-gradient(0deg,rgba(201,247,220,.07) 0 1px,transparent 1px 72px),
+    linear-gradient(0deg,#010b06,#0a3d24 78%)}
+.room-ceiling{top:0;transform-origin:center top;transform:rotateX(-71deg);
+  background:
+    repeating-linear-gradient(90deg,rgba(201,247,220,.06) 0 1px,transparent 1px 130px),
+    linear-gradient(180deg,#010805,#062a19 82%)}
+.room-furniture{position:absolute;left:50%;bottom:0;width:min(92%,900px);height:78%;transform:translateX(-50%)}
+.room-tree,.room-rock,.room-desk,.room-chair{fill:#010b06}
+.room-leaf{fill:#07351f;opacity:.92}
+.room-lamp{fill:#c9f7dc;opacity:.88}
+.room-lamp-line{stroke:rgba(201,247,220,.55);stroke-width:3}
+.room-lamp-dot{fill:#54e39a}.room-lamp-dot.red{fill:#ff5147}
+.room-doorframe{position:absolute;inset:7% 9%;border:clamp(10px,2.2vw,30px) solid rgba(1,11,6,.88);
+  outline:1px solid rgba(84,227,154,.34);opacity:calc((var(--room-progress) - .12) * 2.2 - max(0, var(--room-progress) - .72) * 3.4);
+  transform:scale(calc(.76 + var(--room-progress) * .62))}
+.room-doorframe span{position:absolute;inset:-4px;border:1px solid rgba(255,81,71,.28)}
+.room-copy{position:absolute;left:clamp(22px,7vw,110px);bottom:12vh;z-index:2;color:#fff;
+  opacity:calc((var(--room-progress) - .48) * 3.2 - max(0, var(--room-progress) - .88) * 7);
+  transform:translate3d(calc((1 - var(--room-progress)) * -4vw),calc((1 - var(--room-progress)) * 5vh),0)}
+.room-copy p{margin:0 0 10px;font-family:var(--font-head);font-style:italic;font-weight:500;
+  font-size:clamp(24px,3vw,42px);color:#c9f7dc}
+.room-copy h2{margin:0;font-size:clamp(38px,4.8vw,72px);line-height:1.02;letter-spacing:-.025em;text-transform:uppercase}
+.room-stage.room-deep .room-camera{will-change:auto}
+
+@media(max-width:900px){
+  .room-stage{height:228svh}
+  .hero-sticky{min-height:0;padding:92px 20px 34px}
+  .room-stage .hero-glyph{transform:translate3d(calc(50% + var(--room-progress) * 12vw),calc(var(--room-progress) * -6vh),0) scale(calc(1 + var(--room-progress) * .22))}
+  .room-back{inset:12% 4% 16%}
+  .room-left,.room-right{width:64%}
+  .room-furniture{width:118%;height:66%}
+  .room-doorframe{inset:9% 4%}
+  .room-copy{left:22px;right:22px;bottom:10vh}
+  .room-copy h2{font-size:clamp(34px,10.5vw,52px)}
+  .room-copy p{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .room-stage{height:auto;min-height:100svh}
+  .hero-sticky{position:relative;height:auto;min-height:100svh}
+  .room3d{display:none}
+  .room-stage .hero-scene,.room-stage .hero-glyph,.room-stage .hero-copy,.room-stage .hero-card{opacity:1;transform:none}
+  .room-stage .hero-glyph{transform:none}
+}
+@media(max-width:900px) and (prefers-reduced-motion:reduce){
+  .room-stage .hero-glyph{transform:translateX(50%)}
+}

@@ -130,7 +130,8 @@ function marqueeBlock(){
 /* ================= views ================= */
 function viewHome(){
   return `
-  <section class="hero hero-night">
+  <section class="hero hero-night room-stage">
+   <div class="hero-sticky">
     <div class="hero-scene" aria-hidden="true">
       <div class="hero-stars"></div>
       <div class="hero-cloud cloud-a"></div>
@@ -143,6 +144,28 @@ function viewHome(){
     </div>
     <div class="hero-glyph" aria-hidden="true">
       <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
+    </div>
+    <div class="room3d" aria-hidden="true">
+      <div class="room-camera">
+        <div class="room-plane room-back">
+          <svg class="room-furniture" viewBox="0 0 900 520" preserveAspectRatio="xMidYMax meet" focusable="false">
+            <path class="room-tree" d="M118 500 C132 410 128 330 104 258 C82 196 96 128 142 92 C128 150 150 196 188 232 C150 238 132 286 140 340 C146 392 154 448 166 500 Z"/>
+            <circle class="room-leaf" cx="142" cy="118" r="72"/><circle class="room-leaf" cx="196" cy="166" r="52"/><circle class="room-leaf" cx="92" cy="178" r="48"/>
+            <path class="room-rock" d="M54 500 L104 442 L174 458 L218 500 Z M668 500 L724 438 L806 452 L858 500 Z"/>
+            <path class="room-desk" d="M300 500 L330 408 L590 408 L624 500 L584 500 L566 438 L356 438 L338 500 Z"/>
+            <path class="room-chair" d="M238 500 L252 420 L286 420 L292 468 L322 468 L322 500 L292 500 L288 486 L258 486 L254 500 Z M632 500 L638 468 L668 468 L674 420 L708 420 L722 500 L706 500 L700 486 L670 486 L668 500 Z"/>
+            <path class="room-lamp-line" d="M462 74 L462 150 M618 58 L618 126"/>
+            <path class="room-lamp" d="M420 196 L462 146 L504 196 Z M582 166 L618 122 L654 166 Z"/>
+            <circle class="room-lamp-dot" cx="462" cy="202" r="9"/><circle class="room-lamp-dot red" cx="618" cy="172" r="7"/>
+          </svg>
+        </div>
+        <div class="room-plane room-left"></div>
+        <div class="room-plane room-right"></div>
+        <div class="room-plane room-floor"></div>
+        <div class="room-plane room-ceiling"></div>
+      </div>
+      <div class="room-doorframe"><span></span></div>
+      <div class="room-copy"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
     </div>
     <div class="hero-inner">
       <div class="hero-copy">
@@ -164,6 +187,7 @@ function viewHome(){
         </ul>
       </aside>
     </div>
+   </div>
   </section>
 
   <section class="section section-tight home-services">
@@ -502,7 +526,7 @@ function render(){
   $$(".main-nav a[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
   closeMenu();
   window.scrollTo({top:0, behavior:"instant"});
-  bindView(); initReveal(); initCounters(); initHeroParticles();
+  bindView(); initReveal(); initCounters(); initHeroParticles(); initRoomScroll();
 }
 function bindView(){
   $$("[data-add]").forEach(b=>b.addEventListener("click",()=>addToCart(b.dataset.add)));
@@ -664,6 +688,7 @@ document.addEventListener("keydown", e=>{
 
 /* ============ glyph partikel logo tD: tilt 3D mengikuti mouse (tanpa trail) ============ */
 let heroParticleCleanup = null;
+let roomProgressValue = 0;
 function initHeroParticles(){
   if(heroParticleCleanup){ heroParticleCleanup(); heroParticleCleanup = null; }
   const canvas = document.querySelector(".hero-particle-logo");
@@ -711,7 +736,7 @@ function initHeroParticles(){
     if(!points.length) return;
     const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
     cx += (tx-cx)*damp; cy += (ty-cy)*damp;
-    const scrollP = reduced ? 0 : clamp(scrollY/Math.max(1,innerHeight*.9),0,1);
+    const scrollP = reduced ? 0 : roomProgressValue;
     const yaw=cx*22*Math.PI/180 + scrollP*.55, pitch=-cy*10*Math.PI/180;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
     const scale=Math.min(W*.88,H*1.04)*breathe*(1+scrollP*.34), ox=W/2+cx*24, oy=H/2+cy*16-scrollP*H*.08;
@@ -734,7 +759,7 @@ function initHeroParticles(){
       if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
     }
     ctx.globalAlpha=1;
-    if(scene && !reduced) scene.style.transform=`translate3d(${-cx*14}px,${-cy*9}px,0) scale(1.04)`;
+    if(scene && !reduced) scene.style.transform=`translate3d(${-cx*14}px,${-cy*9-scrollP*34}px,0) scale(${1.04-scrollP*.13})`;
   }
   function frame(now){
     raf=null;
@@ -776,6 +801,55 @@ function initHeroParticles(){
     document.removeEventListener("visibilitychange",startFrame);
     document.documentElement.removeEventListener("pointerleave",onLeave);
     if(scene) scene.style.transform="";
+  };
+}
+
+
+/* ============ scroll masuk ruangan 3D: satu variabel, transform/opacity saja ============ */
+let roomScrollCleanup = null;
+function initRoomScroll(){
+  if(roomScrollCleanup){ roomScrollCleanup(); roomScrollCleanup = null; }
+  const stage = document.querySelector(".room-stage");
+  roomProgressValue = 0;
+  if(!stage) return;
+  stage.style.setProperty("--room-progress","0");
+  if(reduced) return;
+  let raf = null, visible = true, lastP = -1;
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  function update(){
+    raf = null;
+    if(document.hidden) return;
+    const rect = stage.getBoundingClientRect();
+    const travel = Math.max(1, rect.height - innerHeight);
+    const p = clamp01(-rect.top / travel);
+    roomProgressValue = p;
+    if(Math.abs(p-lastP) > .001){
+      lastP = p;
+      stage.style.setProperty("--room-progress", p.toFixed(4));
+      stage.classList.toggle("room-entered", p > .34);
+      stage.classList.toggle("room-deep", p > .72);
+    }
+  }
+  function requestUpdate(){
+    if(!visible || raf) return;
+    raf = requestAnimationFrame(update);
+  }
+  const io = new IntersectionObserver(entries=>{
+    visible = entries[0].isIntersecting;
+    if(visible) requestUpdate(); else update();
+  }, {threshold:0});
+  io.observe(stage);
+  addEventListener("scroll", requestUpdate, {passive:true});
+  addEventListener("resize", requestUpdate);
+  document.addEventListener("visibilitychange", requestUpdate);
+  update();
+  roomScrollCleanup = ()=>{
+    io.disconnect();
+    if(raf) cancelAnimationFrame(raf);
+    removeEventListener("scroll", requestUpdate);
+    removeEventListener("resize", requestUpdate);
+    document.removeEventListener("visibilitychange", requestUpdate);
+    roomProgressValue = 0;
   };
 }
 
