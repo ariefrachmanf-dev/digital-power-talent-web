@@ -610,3 +610,7 @@ body.entered .hero-card{opacity:1;transform:none}
 .loader-spread span:last-child{color:#fff}
 .loader-enter-wrap{align-items:flex-end}
 @media(max-width:760px){.loader-center{transform:translateY(2dvh)}.loader-mark{width:76px}.loader-brand{font-size:16px;letter-spacing:.20em;text-indent:.20em;white-space:normal}.loader-tag{font-size:11px}.loader-bottom{padding-inline:20px}.loader-spread{font-size:11px}}
+/* koreksi posisi loading hitam: glow tidak mendorong lockup/bar keluar layar */
+.loader-glow{display:none!important}
+.loader-in{position:absolute;inset:0;height:100dvh}
+.loader-center{transform:none}
