@@ -697,29 +697,33 @@ function initHeroParticles(){
     ctx.clearRect(0,0,W,H);
     // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
     if(!reduced && dt>0){
-      const returning = !pActive || now-lastPointer>180;
-      const spring=returning?54:30, dampF=Math.exp(-dt*(returning?5.4:4.1));
+      const idleMs = pActive ? now-lastPointer : 9999;
+      const homeRamp = clamp((idleMs-250)/450,0,1);
+      const early = scrollP<.18 ? .52+.48*(scrollP/.18) : 1;
+      const spring=38+48*homeRamp, dampF=Math.exp(-dt*(4.6+4.8*homeRamp));
+      const maxV=.92+.22*early, maxD=.23+.07*early;
       for(const p of points){
         const hx=ox+p.hx*scale, hy=oy+p.hy*scale*.78;
         const sx=hx+p.dx*scale, sy2=hy+p.dy*scale;
-        if(pActive){
-          const ddx=sx-px, ddy=sy2-py, dist=Math.hypot(ddx,ddy), R=Math.min(W,H)*.26;
-          if(dist<R && dist>0.01){
-            const fall=(1-dist/R), speed=Math.min(2.4,Math.hypot(pvx,pvy)/900);
-            const push=fall*(.85+speed*1.7);
-            p.vx += (ddx/dist)*push*dt*2.1 + (-ddy/dist)*fall*speed*dt*1.5 + pvx*fall*dt*.0008;
-            p.vy += (ddy/dist)*push*dt*2.1 + (ddx/dist)*fall*speed*dt*1.5 + pvy*fall*dt*.0008;
+        if(pActive && idleMs<90){
+          const ddx=sx-px, ddy=sy2-py, dist=Math.hypot(ddx,ddy), R=Math.min(W,H)*.23;
+          const pointerSpeed=Math.hypot(pvx,pvy);
+          if(dist<R && dist>0.01 && pointerSpeed>90){
+            const fall=(1-dist/R), speed=Math.min(1.7,pointerSpeed/900);
+            const push=fall*(.28+speed*1.15)*early;
+            p.vx += ((ddx/dist)*push*1.55 + (-ddy/dist)*fall*speed*1.05)*dt + pvx*fall*dt*.00045*early;
+            p.vy += ((ddy/dist)*push*1.55 + (ddx/dist)*fall*speed*1.05)*dt + pvy*fall*dt*.00045*early;
           }
         }
         p.vx += (-spring*p.dx)*dt; p.vy += (-spring*p.dy)*dt;
         p.vx*=dampF; p.vy*=dampF;
-        const vm=Math.hypot(p.vx,p.vy); if(vm>1.35){ p.vx*=1.35/vm; p.vy*=1.35/vm; }
+        const vm=Math.hypot(p.vx,p.vy); if(vm>maxV){ p.vx*=maxV/vm; p.vy*=maxV/vm; }
         p.dx+=p.vx*dt; p.dy+=p.vy*dt;
-        const dm=Math.hypot(p.dx,p.dy), maxD=.34;
+        const dm=Math.hypot(p.dx,p.dy);
         if(dm>maxD){ p.dx*=maxD/dm; p.dy*=maxD/dm; }
       }
-      pvx*=Math.exp(-dt*6); pvy*=Math.exp(-dt*6);
-      if(now-lastPointer>140) pActive=false;
+      pvx*=Math.exp(-dt*7); pvy*=Math.exp(-dt*7);
+      if(idleMs>250) pActive=false;
     }
     const projected=points.map(p=>{
       let x=p.hx+p.dx, y=p.hy+p.dy, z=p.z;
