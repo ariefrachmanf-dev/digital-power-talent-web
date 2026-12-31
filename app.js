@@ -701,11 +701,11 @@ function initHeroParticles(){
     points=[];
     for(let i=0;i<raw.length;i+=step){
       const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
-      points.push({hx:p.x+(Math.random()-.5)/sw,hy:p.y+(Math.random()-.5)/sh,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1+Math.random()*2.6,phase:Math.random()*Math.PI*2,alpha:.55+p.a*.45});
+      points.push({hx:p.x+(Math.random()-.5)/sw,hy:p.y+(Math.random()-.5)/sh,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1.35+Math.random()*2.7,phase:Math.random()*Math.PI*2,alpha:.72+p.a*.28});
     }
-    const haloN = innerWidth<680 ? 140 : 280;
+    const haloN = innerWidth<680 ? 90 : 170;
     for(let i=0;i<haloN;i++){
-      const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.07+Math.random()*.24;
+      const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.025+Math.random()*.105;
       points.push({hx:p.x+Math.cos(ang)*d,hy:p.y+Math.sin(ang)*d*.78,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
     }
     return true;
@@ -722,29 +722,33 @@ function initHeroParticles(){
     const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
     cx += (tx-cx)*damp; cy += (ty-cy)*damp;
     const scrollP = reduced ? 0 : roomProgressValue;
-    const yaw=cx*.32 + scrollP*Math.PI*5/3, pitch=-cy*.16 + Math.sin(scrollP*Math.PI)*.06;
+    const yaw=cx*.26 + Math.sin(scrollP*Math.PI*2)*.96, pitch=-cy*.14 + Math.sin(scrollP*Math.PI)*.05;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(W,H*1.5)*.62*breathe*(1+Math.sin(scrollP*Math.PI)*.12), ox=W*(.72-scrollP*.22)+cx*18, oy=H*(.44+scrollP*.03)+cy*12;
+    const scale=Math.min(Math.max(W*.30,240),H*.54,560)*breathe*(1+Math.sin(scrollP*Math.PI)*.08), ox=W*(.66-scrollP*.16)+cx*12, oy=H*(.45+scrollP*.02)+cy*9;
     const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     ctx.clearRect(0,0,W,H);
     // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
     if(!reduced && dt>0){
-      const spring=26, dampF=Math.exp(-dt*3.4);
+      const returning = !pActive || now-lastPointer>180;
+      const spring=returning?54:30, dampF=Math.exp(-dt*(returning?5.4:4.1));
       for(const p of points){
         const hx=ox+p.hx*scale, hy=oy+p.hy*scale*.78;
         const sx=hx+p.dx*scale, sy2=hy+p.dy*scale;
         if(pActive){
-          const ddx=sx-px, ddy=sy2-py, dist=Math.hypot(ddx,ddy), R=Math.min(W,H)*.34;
+          const ddx=sx-px, ddy=sy2-py, dist=Math.hypot(ddx,ddy), R=Math.min(W,H)*.26;
           if(dist<R && dist>0.01){
             const fall=(1-dist/R), speed=Math.min(2.4,Math.hypot(pvx,pvy)/900);
-            const push=fall*(1.6+speed*3.2);
-            p.vx += (ddx/dist)*push*dt*3.2 + (-ddy/dist)*fall*speed*dt*2.6 + pvx*fall*dt*.0016;
-            p.vy += (ddy/dist)*push*dt*3.2 + (ddx/dist)*fall*speed*dt*2.6 + pvy*fall*dt*.0016;
+            const push=fall*(.85+speed*1.7);
+            p.vx += (ddx/dist)*push*dt*2.1 + (-ddy/dist)*fall*speed*dt*1.5 + pvx*fall*dt*.0008;
+            p.vy += (ddy/dist)*push*dt*2.1 + (ddx/dist)*fall*speed*dt*1.5 + pvy*fall*dt*.0008;
           }
         }
         p.vx += (-spring*p.dx)*dt; p.vy += (-spring*p.dy)*dt;
         p.vx*=dampF; p.vy*=dampF;
+        const vm=Math.hypot(p.vx,p.vy); if(vm>1.35){ p.vx*=1.35/vm; p.vy*=1.35/vm; }
         p.dx+=p.vx*dt; p.dy+=p.vy*dt;
+        const dm=Math.hypot(p.dx,p.dy), maxD=.34;
+        if(dm>maxD){ p.dx*=maxD/dm; p.dy*=maxD/dm; }
       }
       pvx*=Math.exp(-dt*6); pvy*=Math.exp(-dt*6);
       if(now-lastPointer>140) pActive=false;
