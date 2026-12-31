@@ -646,75 +646,10 @@ document.addEventListener("keydown", e=>{
   if(e.key === "Escape"){ openChat(false); closeMenu(); }
 });
 
-/* ============ cahaya smooth mengikuti kursor + debu ambient tipis ============ */
+/* Efek cahaya kursor dihapus atas permintaan Arief karena membuat web lag. */
 (function ambient(){
-  if(reduced) return;
-  const cv = $("#ambient"), ctx = cv.getContext("2d");
-  let w, h, pts = [], raf = null;
-  const mouse={x:innerWidth/2,y:innerHeight/2,tx:innerWidth/2,ty:innerHeight/2,active:0,last:0};
-  const trail=[];
-  addEventListener("pointermove",e=>{ if(e.pointerType==="touch" && !e.buttons) return; mouse.tx=e.clientX; mouse.ty=e.clientY; mouse.last=performance.now(); },{passive:true});
-  function resize(){
-    const dpr = 0.62; // render cahaya di resolusi rendah, blur-nya tetap sama tapi jauh lebih ringan
-    w = innerWidth; h = innerHeight;
-    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n = Math.min(16, Math.floor(w*h/110000));
-    pts = Array.from({length:n}, ()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.12,vy:-(Math.random()*.16+.03),r:Math.random()*1.5+.5,red:Math.random()<.12,tw:Math.random()*Math.PI*2}));
-  }
-  function frame(now){
-    ctx.clearRect(0,0,w,h);
-    const dark = document.documentElement.dataset.theme === "dark";
-    for(const p of pts){
-      p.x += p.vx + Math.sin(now/2800 + p.tw)*.05; p.y += p.vy;
-      if(p.y < -6){ p.y = h+6; p.x = Math.random()*w; }
-      if(p.x < -6) p.x = w+6; if(p.x > w+6) p.x = -6;
-      const a = .05 + .07*Math.abs(Math.sin(now/1900 + p.tw));
-      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle = p.red ? `rgba(207,46,46,${a})` : (dark ? `rgba(127,214,168,${a})` : `rgba(10,107,60,${a})`);
-      ctx.fill();
-    }
-    // kepala cahaya mengejar kursor dengan damping; ekornya memanjang,
-    // membesar, dan memudar mengikuti jalur gerakan (tanpa dot/ring).
-    const idle = now - mouse.last > 650;
-    mouse.active += ((idle?0:1)-mouse.active)*0.045;
-    const px=mouse.x, py=mouse.y;
-    mouse.x += (mouse.tx-mouse.x)*0.16;
-    mouse.y += (mouse.ty-mouse.y)*0.16;
-    if(mouse.active>0.01 && Math.hypot(mouse.x-px,mouse.y-py)>0.35){
-      const steps=Math.max(1,Math.ceil(Math.hypot(mouse.x-px,mouse.y-py)/18));
-      for(let k=steps;k>=1;k--) trail.unshift({x:px+(mouse.x-px)*k/steps,y:py+(mouse.y-py)*k/steps,life:1});
-      if(trail.length>54) trail.length=54;
-    }
-    for(let i=trail.length-1;i>=0;i--){ trail[i].life-=0.011; if(trail[i].life<=0) trail.splice(i,1); }
-    if(trail.length>1 && mouse.active>0.01){
-      ctx.save(); ctx.globalCompositeOperation = dark ? "screen" : "multiply"; ctx.lineCap="round"; ctx.lineJoin="round";
-      for(let pass=0;pass<2;pass++){
-        for(let i=0;i<trail.length-1;i++){
-          const a=trail[i], b=trail[i+1], t=i/(trail.length-1);
-          const width=(pass===0?190:92)*(0.42+t*1.05);
-          const alpha=(pass===0?0.055:0.085)*(1-t*0.72)*a.life*mouse.active;
-          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
-          ctx.lineWidth=width;
-          ctx.strokeStyle = pass===1 ? `rgba(235,255,244,${alpha})` : (dark ? `rgba(105,235,170,${alpha})` : `rgba(20,150,90,${alpha})`);
-          ctx.stroke();
-        }
-      }
-      const head=ctx.createRadialGradient(mouse.x,mouse.y,0,mouse.x,mouse.y,165);
-      head.addColorStop(0,`rgba(255,255,255,${0.16*mouse.active})`);
-      head.addColorStop(.35,`rgba(120,240,180,${0.10*mouse.active})`);
-      head.addColorStop(1,"rgba(120,240,180,0)");
-      ctx.fillStyle=head; ctx.beginPath(); ctx.arc(mouse.x,mouse.y,165,0,Math.PI*2); ctx.fill();
-      ctx.restore();
-    }
-    raf = requestAnimationFrame(frame);
-  }
-  resize(); raf = requestAnimationFrame(frame);
-  addEventListener("resize", resize);
-  document.addEventListener("visibilitychange", ()=>{
-    if(document.hidden){ cancelAnimationFrame(raf); raf = null; }
-    else if(!raf) raf = requestAnimationFrame(frame);
-  });
+  const cv = $("#ambient");
+  if(cv) cv.remove();
 })();
 
 /* ============ glyph partikel logo tD: tilt 3D mengikuti mouse (tanpa trail) ============ */
