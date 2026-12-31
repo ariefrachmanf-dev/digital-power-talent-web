@@ -646,11 +646,14 @@ document.addEventListener("keydown", e=>{
   if(e.key === "Escape"){ openChat(false); closeMenu(); }
 });
 
-/* ================= ruang hidup: debu ambient sangat tipis (tanpa trail pointer) ================= */
+/* ============ cahaya smooth mengikuti kursor + debu ambient tipis ============ */
 (function ambient(){
   if(reduced) return;
   const cv = $("#ambient"), ctx = cv.getContext("2d");
   let w, h, pts = [], raf = null;
+  const mouse={x:innerWidth/2,y:innerHeight/2,tx:innerWidth/2,ty:innerHeight/2,active:0,last:0};
+  const trail=[];
+  addEventListener("pointermove",e=>{ if(e.pointerType==="touch" && !e.buttons) return; mouse.tx=e.clientX; mouse.ty=e.clientY; mouse.last=performance.now(); },{passive:true});
   function resize(){
     const dpr = Math.min(1.5, devicePixelRatio || 1);
     w = innerWidth; h = innerHeight;
@@ -670,6 +673,40 @@ document.addEventListener("keydown", e=>{
       ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
       ctx.fillStyle = p.red ? `rgba(207,46,46,${a})` : (dark ? `rgba(127,214,168,${a})` : `rgba(10,107,60,${a})`);
       ctx.fill();
+    }
+    // kepala cahaya mengejar kursor dengan damping; ekornya memanjang,
+    // membesar, dan memudar mengikuti jalur gerakan (tanpa dot/ring).
+    const idle = now - mouse.last > 650;
+    mouse.active += ((idle?0:1)-mouse.active)*0.045;
+    const px=mouse.x, py=mouse.y;
+    mouse.x += (mouse.tx-mouse.x)*0.16;
+    mouse.y += (mouse.ty-mouse.y)*0.16;
+    if(mouse.active>0.01 && Math.hypot(mouse.x-px,mouse.y-py)>0.35){
+      trail.unshift({x:mouse.x,y:mouse.y,life:1});
+      if(trail.length>76) trail.pop();
+    }
+    for(let i=trail.length-1;i>=0;i--){ trail[i].life-=0.0085; if(trail[i].life<=0) trail.splice(i,1); }
+    if(trail.length>1 && mouse.active>0.01){
+      ctx.save(); ctx.globalCompositeOperation = dark ? "screen" : "multiply"; ctx.lineCap="round"; ctx.lineJoin="round";
+      for(let pass=0;pass<3;pass++){
+        for(let i=0;i<trail.length-1;i++){
+          const a=trail[i], b=trail[i+1], t=i/(trail.length-1);
+          const width=(pass===0?190:pass===1?118:58)*(0.42+t*1.05);
+          const alpha=(pass===0?0.030:pass===1?0.052:0.075)*(1-t*0.72)*a.life*mouse.active;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+          ctx.lineWidth=width;
+          ctx.strokeStyle = pass===2 ? `rgba(255,255,255,${alpha})` : (dark ? `rgba(105,235,170,${alpha})` : `rgba(20,150,90,${alpha})`);
+          ctx.shadowBlur = pass===0?90:pass===1?58:30;
+          ctx.shadowColor = dark ? "rgba(80,230,160,.55)" : "rgba(20,150,90,.35)";
+          ctx.stroke();
+        }
+      }
+      const head=ctx.createRadialGradient(mouse.x,mouse.y,0,mouse.x,mouse.y,165);
+      head.addColorStop(0,`rgba(255,255,255,${0.16*mouse.active})`);
+      head.addColorStop(.35,`rgba(120,240,180,${0.10*mouse.active})`);
+      head.addColorStop(1,"rgba(120,240,180,0)");
+      ctx.fillStyle=head; ctx.beginPath(); ctx.arc(mouse.x,mouse.y,165,0,Math.PI*2); ctx.fill();
+      ctx.restore();
     }
     raf = requestAnimationFrame(frame);
   }
