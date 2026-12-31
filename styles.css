@@ -853,3 +853,7 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 @media(max-width:900px) and (prefers-reduced-motion:reduce){
   .room-stage .hero-glyph{transform:translateX(50%)}
 }
+
+/* Perbaikan panggung ruang: jangan menyusut sebagai flex item hero */
+.room-stage{display:block;width:100%}
+.hero-sticky{width:100%;flex:1 1 auto}
