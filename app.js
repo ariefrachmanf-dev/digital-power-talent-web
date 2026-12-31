@@ -145,7 +145,7 @@ function viewHome(){
       </div>
       <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
         <div class="hero-arch" aria-hidden="true">
-          <img src="logo-dpt.webp" alt="" width="92" height="72" style="width:92px;height:72px;object-fit:contain" loading="lazy">
+          <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="220" height="172" loading="lazy"></div>
         </div>
         <h3>Tiga pintu pertumbuhan</h3>
         <ul>
@@ -492,7 +492,7 @@ function render(){
   $$(".main-nav a[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
   closeMenu();
   window.scrollTo({top:0, behavior:"instant"});
-  bindView(); initReveal(); initCounters();
+  bindView(); initReveal(); initCounters(); initHeroParticles();
 }
 function bindView(){
   $$("[data-add]").forEach(b=>b.addEventListener("click",()=>addToCart(b.dataset.add)));
@@ -646,52 +646,30 @@ document.addEventListener("keydown", e=>{
   if(e.key === "Escape"){ openChat(false); closeMenu(); }
 });
 
-/* ================= ruang hidup: debu cahaya + asap kursor ================= */
+/* ================= ruang hidup: debu ambient sangat tipis (tanpa trail pointer) ================= */
 (function ambient(){
   if(reduced) return;
   const cv = $("#ambient"), ctx = cv.getContext("2d");
-  let w, h, pts = [], puffs = [], raf = null, lastX = null, lastY = null;
+  let w, h, pts = [], raf = null;
   function resize(){
-    w = cv.width = innerWidth; h = cv.height = innerHeight;
-    const n = Math.min(64, Math.floor(w*h/30000));
-    pts = Array.from({length:n}, ()=>({
-      x:Math.random()*w, y:Math.random()*h,
-      vx:(Math.random()-.5)*.22, vy:-(Math.random()*.28+.06),
-      r:Math.random()*2.1+.7, red:Math.random()<.14, tw:Math.random()*Math.PI*2
-    }));
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
+    w = innerWidth; h = innerHeight;
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n = Math.min(36, Math.floor(w*h/52000));
+    pts = Array.from({length:n}, ()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5)*.12,vy:-(Math.random()*.16+.03),r:Math.random()*1.5+.5,red:Math.random()<.12,tw:Math.random()*Math.PI*2}));
   }
-  addEventListener("pointermove", e=>{
-    if(lastX !== null){
-      const dx = e.clientX-lastX, dy = e.clientY-lastY;
-      const dist = Math.hypot(dx,dy);
-      if(dist > 6){
-        puffs.push({x:e.clientX, y:e.clientY, vx:dx*.012, vy:dy*.012-.14, r:14+Math.min(30,dist*.55), life:1, red:Math.random()<.18});
-        if(puffs.length > 90) puffs.splice(0, puffs.length-90);
-        lastX = e.clientX; lastY = e.clientY;
-      }
-    } else { lastX = e.clientX; lastY = e.clientY; }
-  }, {passive:true});
   function frame(now){
     ctx.clearRect(0,0,w,h);
     const dark = document.documentElement.dataset.theme === "dark";
     for(const p of pts){
-      p.x += p.vx + Math.sin(now/2400 + p.tw)*.08; p.y += p.vy;
+      p.x += p.vx + Math.sin(now/2800 + p.tw)*.05; p.y += p.vy;
       if(p.y < -6){ p.y = h+6; p.x = Math.random()*w; }
       if(p.x < -6) p.x = w+6; if(p.x > w+6) p.x = -6;
-      const a = .16 + .16*Math.abs(Math.sin(now/1600 + p.tw));
+      const a = .05 + .07*Math.abs(Math.sin(now/1900 + p.tw));
       ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
       ctx.fillStyle = p.red ? `rgba(207,46,46,${a})` : (dark ? `rgba(127,214,168,${a})` : `rgba(10,107,60,${a})`);
       ctx.fill();
-    }
-    puffs = puffs.filter(p=>p.life > 0);
-    for(const p of puffs){
-      p.x += p.vx; p.y += p.vy; p.r += .55; p.life -= .016;
-      const g = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);
-      const col = p.red ? "207,46,46" : (dark ? "127,214,168" : "47,174,107");
-      g.addColorStop(0, `rgba(${col},${.13*p.life})`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
     }
     raf = requestAnimationFrame(frame);
   }
@@ -702,6 +680,116 @@ document.addEventListener("keydown", e=>{
     else if(!raf) raf = requestAnimationFrame(frame);
   });
 })();
+
+/* ============ glyph partikel logo tD: tilt 3D mengikuti mouse (tanpa trail) ============ */
+let heroParticleCleanup = null;
+function initHeroParticles(){
+  if(heroParticleCleanup){ heroParticleCleanup(); heroParticleCleanup = null; }
+  const canvas = document.querySelector(".hero-particle-logo");
+  if(!canvas) return;
+  const wrap = canvas.parentElement, fallback = wrap.querySelector(".particle-fallback");
+  const ctx = canvas.getContext("2d");
+  const world = document.querySelector("#world");
+  let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
+  let tx=0, ty=0, cx=0, cy=0, W=0, H=0;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function build(img){
+    const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
+    const off=document.createElement("canvas"); off.width=sw; off.height=sh;
+    const octx=off.getContext("2d",{willReadFrequently:true});
+    octx.drawImage(img,0,0,sw,sh);
+    let data; try{ data=octx.getImageData(0,0,sw,sh).data; }catch{ return false; }
+    const raw=[];
+    for(let y=0;y<sh;y++) for(let x=0;x<sw;x++){
+      const i=(y*sw+x)*4, a=data[i+3];
+      if(a>42) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
+    }
+    if(raw.length<80) return false;
+    const target = innerWidth<680 ? 1700 : 2800;
+    const step = Math.max(1, Math.floor(raw.length/target));
+    points=[];
+    for(let i=0;i<raw.length;i+=step){
+      const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
+      points.push({x:p.x+(Math.random()-.5)/sw,y:p.y+(Math.random()-.5)/sh,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1+Math.random()*2.6,phase:Math.random()*Math.PI*2,alpha:.55+p.a*.45});
+    }
+    const haloN = innerWidth<680 ? 130 : 240;
+    for(let i=0;i<haloN;i++){
+      const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.07+Math.random()*.24;
+      points.push({x:p.x+Math.cos(ang)*d,y:p.y+Math.sin(ang)*d*.78,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
+    }
+    return true;
+  }
+  function resize(){
+    const rect=wrap.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1);
+    W=Math.max(220,rect.width); H=Math.max(180,rect.height);
+    canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(reduced) draw(performance.now(),0);
+  }
+  function draw(now,dt){
+    if(!points.length) return;
+    const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
+    cx += (tx-cx)*damp; cy += (ty-cy)*damp;
+    const yaw=cx*22*Math.PI/180, pitch=-cy*10*Math.PI/180;
+    const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
+    const scale=Math.min(W*.86,H*1.02)*breathe, ox=W/2+cx*24, oy=H/2+cy*16;
+    const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
+    ctx.clearRect(0,0,W,H);
+    const dark=document.documentElement.dataset.theme==="dark";
+    const projected=points.map(p=>{
+      let x=p.x, y=p.y, z=p.z;
+      let x1=x*cyw+z*sy, z1=-x*sy+z*cyw;
+      let y1=y*cp-z1*sp, z2=y*sp+z1*cp;
+      const persp=1/(1+z2*.55);
+      return {sx:ox+x1*scale*persp,sy:oy+y1*scale*.78*persp,z:z2,p,persp};
+    }).sort((a,b)=>b.z-a.z);
+    for(const q of projected){
+      const p=q.p, shimmer=reduced?1:.82+.18*Math.sin(now/1500+p.phase);
+      const depth=clamp(1-q.z*.85,.45,1.25);
+      const r=Math.max(.55,p.size*q.persp*(p.core?1:.72));
+      ctx.globalAlpha=clamp(p.alpha*shimmer*depth,0,1);
+      ctx.fillStyle=p.red ? (p.core?"#ff5147":"#e23b32") : (p.core ? (dark?"#8ff0b6":"#16a35f") : (dark?"#dff7e8":"#0a6b3c"));
+      ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
+      if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
+    }
+    ctx.globalAlpha=1;
+    if(world && !reduced) world.style.transform=`translate3d(${-cx*22}px,${-cy*14}px,0) scale(1.045)`;
+  }
+  function frame(now){
+    if(destroyed) return;
+    const dt=Math.min(.05,(now-last)/1000); last=now;
+    if(visible && !document.hidden) draw(now,dt);
+    raf=requestAnimationFrame(frame);
+  }
+  const onMove=e=>{
+    if(e.pointerType==="touch" && !e.buttons) return;
+    tx=clamp((e.clientX/innerWidth)*2-1,-1,1);
+    ty=clamp((e.clientY/innerHeight)*2-1,-1,1);
+  };
+  const onLeave=()=>{ tx=0; ty=0; };
+  const io=new IntersectionObserver(en=>{visible=en[0].isIntersecting;},{threshold:.05});
+  io.observe(wrap);
+  const img=new Image();
+  img.onload=()=>{
+    if(destroyed) return;
+    if(build(img)){ wrap.classList.add("particles-ready"); resize(); if(!reduced){ last=performance.now(); raf=requestAnimationFrame(frame);} }
+  };
+  img.onerror=()=>wrap.classList.remove("particles-ready");
+  img.src="logo-dpt.webp";
+  resize();
+  if(!reduced){
+    addEventListener("pointermove",onMove,{passive:true});
+    document.documentElement.addEventListener("pointerleave",onLeave);
+    addEventListener("resize",resize);
+  }
+  heroParticleCleanup=()=>{
+    destroyed=true; io.disconnect();
+    if(raf) cancelAnimationFrame(raf);
+    removeEventListener("pointermove",onMove); removeEventListener("resize",resize);
+    document.documentElement.removeEventListener("pointerleave",onLeave);
+    if(world) world.style.transform="";
+  };
+}
 
 /* ================= gerbang loading sampai masuk beranda ================= */
 (function loader(){
