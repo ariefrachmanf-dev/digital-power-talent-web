@@ -145,28 +145,12 @@ function viewHome(){
     <div class="hero-glyph" aria-hidden="true">
       <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
     </div>
-    <div class="room3d" aria-hidden="true">
-      <div class="room-camera">
-        <div class="room-plane room-back">
-          <svg class="room-furniture" viewBox="0 0 900 520" preserveAspectRatio="xMidYMax meet" focusable="false">
-            <path class="room-tree" d="M118 500 C132 410 128 330 104 258 C82 196 96 128 142 92 C128 150 150 196 188 232 C150 238 132 286 140 340 C146 392 154 448 166 500 Z"/>
-            <circle class="room-leaf" cx="142" cy="118" r="72"/><circle class="room-leaf" cx="196" cy="166" r="52"/><circle class="room-leaf" cx="92" cy="178" r="48"/>
-            <path class="room-rock" d="M54 500 L104 442 L174 458 L218 500 Z M668 500 L724 438 L806 452 L858 500 Z"/>
-            <path class="room-desk" d="M300 500 L330 408 L590 408 L624 500 L584 500 L566 438 L356 438 L338 500 Z"/>
-            <path class="room-chair" d="M238 500 L252 420 L286 420 L292 468 L322 468 L322 500 L292 500 L288 486 L258 486 L254 500 Z M632 500 L638 468 L668 468 L674 420 L708 420 L722 500 L706 500 L700 486 L670 486 L668 500 Z"/>
-            <path class="room-lamp-line" d="M462 74 L462 150 M618 58 L618 126"/>
-            <path class="room-lamp" d="M420 196 L462 146 L504 196 Z M582 166 L618 122 L654 166 Z"/>
-            <circle class="room-lamp-dot" cx="462" cy="202" r="9"/><circle class="room-lamp-dot red" cx="618" cy="172" r="7"/>
-          </svg>
-        </div>
-        <div class="room-plane room-left"></div>
-        <div class="room-plane room-right"></div>
-        <div class="room-plane room-floor"></div>
-        <div class="room-plane room-ceiling"></div>
-      </div>
-      <div class="room-doorframe"><span></span></div>
-      <div class="room-copy"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
+    <div class="room-render" aria-hidden="true">
+      <img class="room-frame room-frame-a" alt="" decoding="async">
+      <img class="room-frame room-frame-b" alt="" decoding="async">
+      <div class="room-vignette"></div>
     </div>
+    <div class="room-copy" aria-hidden="true"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
     <div class="hero-inner">
       <div class="hero-copy">
         <p class="hero-kicker">${t("heroEyebrow")}</p>
@@ -698,6 +682,7 @@ function initHeroParticles(){
   const scene = document.querySelector(".hero-scene");
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let tx=0, ty=0, cx=0, cy=0, W=0, H=0;
+  let px=-9999, py=-9999, pvx=0, pvy=0, pActive=false, lastPointer=0;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
@@ -711,17 +696,17 @@ function initHeroParticles(){
       if(a>42) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
     }
     if(raw.length<80) return false;
-    const target = innerWidth<680 ? 760 : 1260;
+    const target = innerWidth<680 ? 860 : 1500;
     const step = Math.max(1, Math.floor(raw.length/target));
     points=[];
     for(let i=0;i<raw.length;i+=step){
       const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
-      points.push({x:p.x+(Math.random()-.5)/sw,y:p.y+(Math.random()-.5)/sh,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1+Math.random()*2.6,phase:Math.random()*Math.PI*2,alpha:.55+p.a*.45});
+      points.push({hx:p.x+(Math.random()-.5)/sw,hy:p.y+(Math.random()-.5)/sh,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1+Math.random()*2.6,phase:Math.random()*Math.PI*2,alpha:.55+p.a*.45});
     }
-    const haloN = innerWidth<680 ? 140 : 240;
+    const haloN = innerWidth<680 ? 140 : 280;
     for(let i=0;i<haloN;i++){
       const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.07+Math.random()*.24;
-      points.push({x:p.x+Math.cos(ang)*d,y:p.y+Math.sin(ang)*d*.78,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
+      points.push({hx:p.x+Math.cos(ang)*d,hy:p.y+Math.sin(ang)*d*.78,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
     }
     return true;
   }
@@ -737,13 +722,35 @@ function initHeroParticles(){
     const damp = dt>0 ? 1-Math.exp(-dt*4.2) : 1;
     cx += (tx-cx)*damp; cy += (ty-cy)*damp;
     const scrollP = reduced ? 0 : roomProgressValue;
-    const yaw=cx*22*Math.PI/180 + scrollP*.55, pitch=-cy*10*Math.PI/180;
+    const yaw=cx*.32 + scrollP*Math.PI*5/3, pitch=-cy*.16 + Math.sin(scrollP*Math.PI)*.06;
     const breathe = reduced ? 1 : 1+Math.sin(now/2600)*.012;
-    const scale=Math.min(W*.88,H*1.04)*breathe*(1+scrollP*.34), ox=W/2+cx*24, oy=H/2+cy*16-scrollP*H*.08;
+    const scale=Math.min(W,H*1.5)*.62*breathe*(1+Math.sin(scrollP*Math.PI)*.12), ox=W*(.72-scrollP*.22)+cx*18, oy=H*(.44+scrollP*.03)+cy*12;
     const sy=Math.sin(yaw), cyw=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
     ctx.clearRect(0,0,W,H);
+    // fisika acak: dorong + pusaran dari pointer, spring-damper pulang
+    if(!reduced && dt>0){
+      const spring=26, dampF=Math.exp(-dt*3.4);
+      for(const p of points){
+        const hx=ox+p.hx*scale, hy=oy+p.hy*scale*.78;
+        const sx=hx+p.dx*scale, sy2=hy+p.dy*scale;
+        if(pActive){
+          const ddx=sx-px, ddy=sy2-py, dist=Math.hypot(ddx,ddy), R=Math.min(W,H)*.34;
+          if(dist<R && dist>0.01){
+            const fall=(1-dist/R), speed=Math.min(2.4,Math.hypot(pvx,pvy)/900);
+            const push=fall*(1.6+speed*3.2);
+            p.vx += (ddx/dist)*push*dt*3.2 + (-ddy/dist)*fall*speed*dt*2.6 + pvx*fall*dt*.0016;
+            p.vy += (ddy/dist)*push*dt*3.2 + (ddx/dist)*fall*speed*dt*2.6 + pvy*fall*dt*.0016;
+          }
+        }
+        p.vx += (-spring*p.dx)*dt; p.vy += (-spring*p.dy)*dt;
+        p.vx*=dampF; p.vy*=dampF;
+        p.dx+=p.vx*dt; p.dy+=p.vy*dt;
+      }
+      pvx*=Math.exp(-dt*6); pvy*=Math.exp(-dt*6);
+      if(now-lastPointer>140) pActive=false;
+    }
     const projected=points.map(p=>{
-      let x=p.x*(1+scrollP*.16), y=p.y*(1+scrollP*.10), z=p.z;
+      let x=p.hx+p.dx, y=p.hy+p.dy, z=p.z;
       let x1=x*cyw+z*sy, z1=-x*sy+z*cyw;
       let y1=y*cp-z1*sp, z2=y*sp+z1*cp;
       const persp=1/(1+z2*.55);
@@ -753,7 +760,7 @@ function initHeroParticles(){
       const p=q.p, shimmer=reduced?1:.82+.18*Math.sin(now/1500+p.phase);
       const depth=clamp(1-q.z*.85,.45,1.25);
       const r=Math.max(.55,p.size*q.persp*(p.core?1:.72));
-      ctx.globalAlpha=clamp(p.alpha*shimmer*depth*(1-scrollP*.22),0,1);
+      ctx.globalAlpha=clamp(p.alpha*shimmer*depth,0,1);
       ctx.fillStyle=p.red ? (p.core?"#ff6a5e":"#e23b32") : (p.core ? "#54e39a" : "#c9f7dc");
       ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
       if(p.core && Math.random()<.012){ ctx.globalAlpha*=.35; ctx.beginPath(); ctx.arc(q.sx,q.sy,r*2.6,0,Math.PI*2); ctx.fill(); }
@@ -773,9 +780,15 @@ function initHeroParticles(){
     last=performance.now(); raf=requestAnimationFrame(frame);
   }
   const onMove=e=>{
-    if(e.pointerType==="touch" && !e.buttons) return;
     tx=clamp((e.clientX/innerWidth)*2-1,-1,1);
     ty=clamp((e.clientY/innerHeight)*2-1,-1,1);
+    const rect=canvas.getBoundingClientRect(), now=performance.now();
+    const nx=e.clientX-rect.left, ny=e.clientY-rect.top;
+    if(pActive && now>lastPointer){
+      const k=1000/Math.max(8,now-lastPointer);
+      pvx=pvx*.55+(nx-px)*k*.45; pvy=pvy*.55+(ny-py)*k*.45;
+    }
+    px=nx; py=ny; pActive=true; lastPointer=now;
   };
   const onLeave=()=>{ tx=0; ty=0; };
   const io=new IntersectionObserver(en=>{visible=en[0].isIntersecting; startFrame();},{threshold:.05});
@@ -807,48 +820,110 @@ function initHeroParticles(){
 
 /* ============ scroll masuk ruangan 3D: satu variabel, transform/opacity saja ============ */
 let roomScrollCleanup = null;
+const ROOM_FRAMES = 40;
 function initRoomScroll(){
   if(roomScrollCleanup){ roomScrollCleanup(); roomScrollCleanup = null; }
   const stage = document.querySelector(".room-stage");
   roomProgressValue = 0;
   if(!stage) return;
-  stage.style.setProperty("--room-progress","0");
-  if(reduced) return;
-  let raf = null, visible = true, lastP = -1;
+  const imgA = stage.querySelector(".room-frame-a");
+  const imgB = stage.querySelector(".room-frame-b");
   const clamp01 = v => Math.max(0, Math.min(1, v));
-  function update(){
-    raf = null;
-    if(document.hidden) return;
+  const src = i => `assets/ruang3d/frame-${String(i).padStart(2,"0")}.webp`;
+  const loaded = new Array(ROOM_FRAMES).fill(false);
+  const imgs = new Array(ROOM_FRAMES).fill(null);
+  let destroyed = false;
+  function loadFrame(i){
+    if(imgs[i] || destroyed) return;
+    const im = new Image(); imgs[i] = im;
+    im.onload = ()=>{ loaded[i]=true; apply(current,true); };
+    im.onerror = ()=>{ loaded[i]=false; };
+    im.src = src(i);
+  }
+  function nearestLoaded(i){
+    if(loaded[i]) return i;
+    for(let d=1; d<ROOM_FRAMES; d++){
+      if(i-d>=0 && loaded[i-d]) return i-d;
+      if(i+d<ROOM_FRAMES && loaded[i+d]) return i+d;
+    }
+    return -1;
+  }
+  let current = 0, target = 0, raf = null, visible = true, last = performance.now();
+  let shownA = -1, shownB = -1;
+  function apply(p, force){
+    roomProgressValue = p;
+    stage.style.setProperty("--room-progress", p.toFixed(4));
+    stage.classList.toggle("room-entered", p > .3);
+    stage.classList.toggle("room-deep", p > .72);
+    if(!imgA || !imgB) return;
+    const f = p*(ROOM_FRAMES-1), i0 = Math.floor(f), i1 = Math.min(ROOM_FRAMES-1, i0+1), mix = f-i0;
+    const a = nearestLoaded(i0), b = nearestLoaded(i1);
+    if(a>=0 && (force || a!==shownA)){ imgA.src = src(a); shownA=a; }
+    if(b>=0 && (force || b!==shownB)){ imgB.src = src(b); shownB=b; }
+    imgB.style.opacity = (a>=0 && b>=0 && a!==b) ? mix.toFixed(3) : "0";
+    stage.classList.toggle("room-render-ready", a>=0);
+  }
+  function readTarget(){
     const rect = stage.getBoundingClientRect();
     const travel = Math.max(1, rect.height - innerHeight);
-    const p = clamp01(-rect.top / travel);
-    roomProgressValue = p;
-    if(Math.abs(p-lastP) > .001){
-      lastP = p;
-      stage.style.setProperty("--room-progress", p.toFixed(4));
-      stage.classList.toggle("room-entered", p > .34);
-      stage.classList.toggle("room-deep", p > .72);
-    }
+    target = clamp01(-rect.top / travel);
   }
-  function requestUpdate(){
-    if(!visible || raf) return;
-    raf = requestAnimationFrame(update);
+  function tick(now){
+    raf = null;
+    if(destroyed || !visible || document.hidden) return;
+    const dt = Math.min(.05, Math.max(.001,(now-last)/1000)); last = now;
+    readTarget();
+    // lerp frame-rate independent: scroll pelan=orbit pelan, cepat=cepat,
+    // berhenti=inersia halus sesaat lalu diam, scroll naik=orbit mundur.
+    const k = 1 - Math.exp(-dt*7.5);
+    current += (target-current)*k;
+    if(Math.abs(target-current) < .00035) current = target;
+    apply(current);
+    if(current !== target) raf = requestAnimationFrame(tick);
   }
-  const io = new IntersectionObserver(entries=>{
-    visible = entries[0].isIntersecting;
-    if(visible) requestUpdate(); else update();
+  function requestTick(){
+    if(destroyed || raf || !visible || document.hidden) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+  // preload bertahap: kunci dulu, sisanya idle — tidak memblokir Masuk
+  [0,12,24,36,47].forEach(loadFrame);
+  if(!reduced){
+    let next = 0;
+    const fill = ()=>{
+      if(destroyed) return;
+      let n = 0;
+      while(next < ROOM_FRAMES && n < 4){ if(!imgs[next]){ loadFrame(next); n++; } next++; }
+      if(next < ROOM_FRAMES) (window.requestIdleCallback || (cb=>setTimeout(cb,180)))(fill);
+    };
+    setTimeout(fill, 900);
+  } else {
+    loadFrame(24);
+  }
+  readTarget(); current = reduced ? 0 : target;
+  apply(reduced ? 0 : current, true);
+  if(reduced){
+    // fallback frame tengah statis di belakang hero
+    const iv = setInterval(()=>{ if(loaded[24]){ apply(24/(ROOM_FRAMES-1), true); clearInterval(iv); } }, 200);
+    setTimeout(()=>clearInterval(iv), 6000);
+    roomScrollCleanup = ()=>{ destroyed=true; clearInterval(iv); roomProgressValue=0; };
+    return;
+  }
+  const io = new IntersectionObserver(en=>{
+    visible = en[0].isIntersecting;
+    if(visible) requestTick();
   }, {threshold:0});
   io.observe(stage);
-  addEventListener("scroll", requestUpdate, {passive:true});
-  addEventListener("resize", requestUpdate);
-  document.addEventListener("visibilitychange", requestUpdate);
-  update();
+  addEventListener("scroll", requestTick, {passive:true});
+  addEventListener("resize", requestTick);
+  document.addEventListener("visibilitychange", requestTick);
+  requestTick();
   roomScrollCleanup = ()=>{
-    io.disconnect();
+    destroyed = true; io.disconnect();
     if(raf) cancelAnimationFrame(raf);
-    removeEventListener("scroll", requestUpdate);
-    removeEventListener("resize", requestUpdate);
-    document.removeEventListener("visibilitychange", requestUpdate);
+    removeEventListener("scroll", requestTick);
+    removeEventListener("resize", requestTick);
+    document.removeEventListener("visibilitychange", requestTick);
     roomProgressValue = 0;
   };
 }
