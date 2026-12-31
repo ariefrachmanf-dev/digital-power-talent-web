@@ -145,7 +145,7 @@ function viewHome(){
       </div>
       <aside class="hero-card reveal" aria-label="Tiga pintu pertumbuhan">
         <div class="hero-arch" aria-hidden="true">
-          <svg viewBox="0 0 48 48"><path class="bm-green" d="M8 6h13c9.4 0 17 7.6 17 17S30.4 40 21 40H8z"/><path class="bm-white" d="M15 14h6c5 0 9 4 9 9s-4 9-9 9h-6z"/><circle class="bm-red" cx="39" cy="9" r="4"/></svg>
+          <img src="logo-dpt.webp" alt="" width="384" height="301" loading="lazy">
         </div>
         <h3>Tiga pintu pertumbuhan</h3>
         <ul>

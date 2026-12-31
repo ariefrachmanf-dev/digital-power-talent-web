@@ -579,3 +579,11 @@ body.entered .hero-copy>*:nth-child(5){animation-delay:1.35s}
   .loader-mark{animation:none}
   #loader.welcoming .loader-center{transition:none;transform:none}
 }
+
+/* logo asli DPT format WebP transparan */
+.brand-mark{display:inline-flex;align-items:center}
+.brand-mark img{width:46px;height:36px;object-fit:contain}
+.loader-mark{width:104px;height:auto}
+.loader-mark img{width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 16px 30px rgba(0,0,0,.28))}
+.hero-arch img{width:92px;height:auto;object-fit:contain;margin:0 auto}
+@media(max-width:640px){.brand-mark img{width:40px;height:31px}.loader-mark{width:88px}}
