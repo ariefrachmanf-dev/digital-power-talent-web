@@ -614,3 +614,5 @@ body.entered .hero-card{opacity:1;transform:none}
 .loader-glow{display:none!important}
 .loader-in{position:absolute;inset:0;height:100dvh}
 .loader-center{transform:none}
+/* isi bar loading harus benar-benar memanjang mengikuti persen */
+.loader-bar span{display:block;height:100%;width:0;background:#fff;transition:width .12s linear}
