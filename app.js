@@ -46,13 +46,13 @@ const I18N = {
   id:{navHome:"Beranda",navAbout:"Tentang Kami",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
     footerTag:"Mitra transformasi digital untuk fundraising, marketing, dan solusi IT yang amanah, terukur, dan berdampak.",footerServices:"Layanan",footerCompany:"Perusahaan",footerContact:"Kontak",footerHours:"Senin–Jumat, 09.00–17.00 WIB",legalTerms:"Syarat & Ketentuan",legalPrivacy:"Kebijakan Privasi",
     chatSub:"Jawaban cepat seputar layanan kami",chatSend:"Kirim",
-    heroEyebrow:"PT. Digital Power Talent",heroTitle:'Bertumbuh dengan <span class="accent">amanah</span>, bergerak dengan data<span class="dot">.</span>',
+    heroEyebrow:"Di mana amanah bertemu data",heroTitle:'IDE BESAR<br>MENJADI SISTEM<br>YANG <span class="accent">BEKERJA</span><span class="dot">.</span>',
     heroSub:"Kami membantu yayasan, organisasi sosial, lembaga, dan bisnis melalui digital fundraising, digital marketing, serta konsultasi dan solusi IT yang terukur.",
     heroCta1:"Konsultasi via WhatsApp",heroCta2:"Lihat Layanan"},
   en:{navHome:"Home",navAbout:"About Us",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
     footerTag:"Your digital transformation partner for fundraising, marketing, and IT solutions that are trustworthy, measurable, and impactful.",footerServices:"Services",footerCompany:"Company",footerContact:"Contact",footerHours:"Monday–Friday, 09.00–17.00 WIB",legalTerms:"Terms & Conditions",legalPrivacy:"Privacy Policy",
     chatSub:"Quick answers about our services",chatSend:"Send",
-    heroEyebrow:"PT. Digital Power Talent",heroTitle:'Grow with <span class="accent">integrity</span>, move with data<span class="dot">.</span>',
+    heroEyebrow:"Where integrity meets data",heroTitle:'BIG IDEAS<br>BECOME SYSTEMS<br>THAT <span class="accent">WORK</span><span class="dot">.</span>',
     heroSub:"We help foundations, social organizations, institutions, and businesses through digital fundraising, digital marketing, and measurable IT consulting and solutions.",
     heroCta1:"Consult via WhatsApp",heroCta2:"View Services"}
 };
