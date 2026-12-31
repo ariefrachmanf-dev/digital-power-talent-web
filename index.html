@@ -15,23 +15,26 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<div id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle" aria-describedby="loaderStatus">
+<div id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
+  <div class="loader-veil" aria-hidden="true"></div>
+  <div class="loader-dawn" aria-hidden="true"></div>
   <div class="loader-glow" aria-hidden="true"></div>
-  <div class="loader-panel loader-panel-left" aria-hidden="true"></div>
-  <div class="loader-panel loader-panel-right" aria-hidden="true"></div>
-  <div class="loader-content">
-    <div class="loader-mark" aria-hidden="true">
-      <svg viewBox="0 0 48 48"><path class="lm-green" d="M8 6h13c9.4 0 17 7.6 17 17S30.4 40 21 40H8z"/><path class="lm-white" d="M15 14h6c5 0 9 4 9 9s-4 9-9 9h-6z"/><circle class="lm-red" cx="39" cy="9" r="4"/></svg>
+  <div class="loader-in">
+    <div class="loader-center">
+      <div class="loader-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48"><path class="lm-green" d="M8 6h13c9.4 0 17 7.6 17 17S30.4 40 21 40H8z"/><path class="lm-white" d="M15 14h6c5 0 9 4 9 9s-4 9-9 9h-6z"/><circle class="lm-red" cx="39" cy="9" r="4"/></svg>
+      </div>
+      <h1 class="loader-brand" id="loaderTitle">DIGITAL POWER TALENT</h1>
+      <p class="loader-tag">Digital Fundraising · Digital Marketing · IT Solutions</p>
     </div>
-    <p class="loader-kicker">PT. Digital Power Talent</p>
-    <h1 id="loaderTitle">Bertumbuh dengan amanah,<br>bergerak dengan data.</h1>
-    <p class="loader-tag">Digital Fundraising · Digital Marketing · IT Solutions</p>
-    <button class="loader-enter" id="loaderEnter" type="button" hidden>Masuk</button>
-  </div>
-  <div class="loader-bottom">
-    <p id="loaderStatus" aria-live="polite">Menyiapkan ruang digital…</p>
-    <div class="loader-bar" aria-hidden="true"><span id="loaderFill"></span></div>
-    <div class="loader-pct" id="loaderPct" aria-hidden="true">000</div>
+    <div class="loader-bottom">
+      <div class="loader-load">
+        <div class="loader-bar" id="loaderBar" role="progressbar" aria-label="Digital Power Talent sedang memuat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="loaderFill"></span></div>
+        <div class="loader-spread" aria-hidden="true"><span>DIGITAL POWER TALENT</span><span>SEDANG MEMUAT…</span><span class="opt">SEBENTAR</span><span class="opt">YA</span><span class="loader-pct" id="loaderPct">000%</span><span>DARI</span><span>100%</span></div>
+        <p class="sr-only" id="loaderStatus" aria-live="polite">Sedang memuat.</p>
+      </div>
+      <div class="loader-enter-wrap"><button class="loader-enter" id="loaderEnter" type="button">Masuk</button></div>
+    </div>
   </div>
 </div>
 

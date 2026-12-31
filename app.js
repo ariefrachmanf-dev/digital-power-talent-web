@@ -703,38 +703,43 @@ document.addEventListener("keydown", e=>{
   });
 })();
 
-/* ================= loading sampai masuk beranda ================= */
+/* ================= gerbang loading sampai masuk beranda ================= */
 (function loader(){
   const fill = $("#loaderFill"), pct = $("#loaderPct"), box = $("#loader");
-  const status = $("#loaderStatus"), enter = $("#loaderEnter");
+  const bar = $("#loaderBar"), status = $("#loaderStatus"), enter = $("#loaderEnter");
+  document.body.classList.add("gate-lock");
+  const ready = () => {
+    fill.style.width = "100%";
+    pct.textContent = "100%";
+    bar.setAttribute("aria-valuenow", "100");
+    status.textContent = "Siap masuk.";
+    box.classList.add("ready");
+    setTimeout(() => enter.focus({preventScroll:true}), reduced ? 0 : 240);
+  };
   const finish = () => {
-    box.classList.add("leaving");
+    enter.disabled = true;
+    box.classList.add("welcoming");
     document.body.classList.add("entered");
-    setTimeout(() => { box.classList.add("done"); box.remove(); }, reduced ? 60 : 1180);
+    setTimeout(() => {
+      box.classList.add("done");
+      box.remove();
+      document.body.classList.remove("gate-lock");
+    }, reduced ? 60 : 3450);
   };
   enter.addEventListener("click", finish, {once:true});
   box.addEventListener("pointermove", e => {
     box.style.setProperty("--glow-x", e.clientX + "px");
     box.style.setProperty("--glow-y", e.clientY + "px");
   }, {passive:true});
-  if(reduced){
-    fill.style.width = "100%"; pct.textContent = "100";
-    status.textContent = "Siap masuk."; enter.hidden = false; enter.focus();
-    return;
-  }
-  const stages = [[0,"Menyiapkan ruang digital…"],[34,"Menyusun layanan dan data…"],[68,"Menghidupkan gerak halaman…"],[92,"Hampir siap…"]];
+  if(reduced){ ready(); return; }
   let p = 0;
   const iv = setInterval(() => {
-    p = Math.min(100, p + Math.random()*13 + 5);
+    p = Math.min(100, p + Math.random()*11 + 4);
+    const shown = Math.floor(p);
     fill.style.width = p + "%";
-    pct.textContent = String(Math.floor(p)).padStart(3,"0");
-    const stage = [...stages].reverse().find(([at]) => p >= at);
-    if(stage) status.textContent = stage[1];
-    if(p >= 100){
-      clearInterval(iv);
-      status.textContent = "Selamat datang di Digital Power Talent.";
-      setTimeout(() => { enter.hidden = false; enter.focus({preventScroll:true}); }, 260);
-    }
+    pct.textContent = String(shown).padStart(3,"0") + "%";
+    bar.setAttribute("aria-valuenow", String(shown));
+    if(p >= 100){ clearInterval(iv); setTimeout(ready, 220); }
   }, 130);
 })();
 
