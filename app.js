@@ -693,15 +693,25 @@ function initHeroParticles(){
       // Piksel tepi anti-alias yang ambigu dibuang, tidak jadi cokelat.
       const green=data[i+1]>data[i]+18, red=data[i]>data[i+1]+45;
       if(green===red) continue;
-      const h1=hash(x,y), h2=hash(y,x+17);
-      const tall=h2>0.88; // sebagian kecil melompat lebih tinggi
+      const h1=hash(x,y), h2=hash(y,x+17), h3=hash(x+41,y+13);
+      // Tepi glyph lebih bebas, inti stabil:
+      // titik tepi = tetangga kosong/beda warna.
+      let edge=false;
+      for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
+        const nx=x+dx, ny=y+dy;
+        if(nx<0||ny<0||nx>=sw||ny>=sh){ edge=true; break; }
+        const ni=(ny*sw+nx)*4;
+        if(data[ni+3]<=165 || (data[ni+1]>data[ni]+18)!==green){ edge=true; break; }
+      }
+      const freedom=edge?1.0:0.38;
+      const wander=h3>0.92; // ±8% mengembara jauh lalu pulang lembut
       points.push({hx:x/sw-.5+(h1-.5)*0.004,hy:y/sh-.5+(h2-.5)*0.004,red,
-        size:(grid===2?0.62:0.55)*(0.7+0.65*h1),
+        size:(grid===2?0.62:0.55)*(0.7+0.65*h1)*(edge?1.35:1),
         alpha:0.55+0.42*h2,bright:0.78+0.34*h1,
-        hopPhase:h1,hopFreq:0.45+0.85*h2,
-        hopAmp:tall?6.5+4.5*h1:2.8+3.8*h1,
-        hopDuty:0.26+0.20*h2,
-        hopDir:h2*Math.PI*2});
+        p1:h1*6.283,p2:h2*6.283,freq:0.35+0.75*h2,
+        amp:(0.015+0.024*h1)*freedom,
+        wanderAmp:wander?0.06+0.06*h1:0,wanderFreq:0.06+0.10*h2,
+        dir:h2*Math.PI*2});
     }
     return points.length>=80;
   }
@@ -729,17 +739,44 @@ function initHeroParticles(){
       : Math.min(0.236,0.382/asp);
     // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan
     // 1,10. Skala dikompensasi agar lebar tampil tepat widthFrac.
+    const tS=now/1000;
+    // Float/napas tidak sinkron kaku: dua sinus beda tempo, glyph
+    // memampat-mengembang lunak (squash x/y berlawanan fase) dan
+    // bergeser/berputar sangat tipis seperti massa bean bag empuk.
+    const floatPhase=reduced?0:(Math.sin(tS*0.85+1.3)+0.45*Math.sin(tS*0.37+0.4))/1.45;
+    const squash=reduced?0:0.006*Math.sin(tS*0.62+0.8)+0.003*Math.sin(tS*1.13+2.4);
     const scale=Math.min(W*widthFrac/0.84,H*0.382/0.858),
-      ox=W*0.618,
-      floatPhase=reduced?0:Math.sin(now/1000*0.85+1.3),
+      ox=W*0.618+(reduced?0:Math.sin(tS*0.29+1.1)*W*0.0035),
       oy=H*0.382+floatPhase*H*0.012;
-    const logoX=v=>ox+v*scale*0.84, logoY=v=>oy+v*scale*0.858;
-    const hopOf=p=>{
+    const tilt=reduced?0:0.008*Math.sin(tS*0.44+0.6)+0.004*Math.sin(tS*0.91+2.0);
+    const logoX=v=>ox+v*scale*0.84*(1+squash);
+    const logoY=v=>oy+v*scale*0.858*(1-squash*0.8);
+    // Gerak organik per titik: drift melengkung multi-frekuensi
+    // (noise-like), gerbang lambat memberi jeda diam, sebagian
+    // mengembara jauh lalu pulang, plus medan deformasi lunak
+    // menjalar glyph (fase bergantung posisi = lag elastis).
+    const driftOf=p=>{
       if(reduced) return [0,0];
-      const cycle=(now/1000*p.hopFreq+p.hopPhase)%1, duty=p.hopDuty;
-      if(cycle>=duty) return [0,0]; // mendarat/istirahat antar-lompatan
-      const arc=Math.pow(Math.sin(Math.PI*cycle/duty),0.8);
-      return [Math.cos(p.hopDir)*p.hopAmp*0.42*arc,-p.hopAmp*arc];
+      const f=p.freq, gate=0.30+0.70*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p.p1),2);
+      const amp=p.amp*scale*gate;
+      let dx=amp*(0.62*Math.sin(tS*f+p.p1)+0.38*Math.sin(tS*f*2.31+p.p2*1.3));
+      let dy=amp*(0.55*Math.sin(tS*f*1.37+p.p2)+0.45*Math.sin(tS*f*0.71+p.p1*2.1))
+             -amp*0.55*Math.pow(Math.max(0,Math.sin(tS*f*0.83+p.p2)),3);
+      const rollA=tS*f*2.9+p.p2*2.7;
+      dx+=Math.cos(rollA)*amp*0.45; dy+=Math.sin(rollA)*amp*0.36;
+      if(p.wanderAmp){
+        const w=Math.pow(Math.max(0,Math.sin(tS*p.wanderFreq*6.283+p.p1)),6);
+        const a=p.dir+0.7*Math.sin(tS*0.13+p.p2);
+        dx+=Math.cos(a)*p.wanderAmp*scale*w;
+        dy+=Math.sin(a)*p.wanderAmp*scale*w*0.8
+           -Math.sin(w*Math.PI)*p.wanderAmp*scale*0.35;
+      }
+      // geseran granular menjalar: kelompok butiran bergeser seirama
+      const wave=Math.sin(p.hx*9.0+p.hy*11.0-tS*1.35);
+      dx+=wave*scale*0.007; dy+=Math.cos(p.hx*7.6-p.hy*9.6-tS*1.12)*scale*0.006;
+      const slump=Math.pow(Math.max(0,Math.sin(p.hx*3.2-tS*0.23+Math.sin(p.hy*3.8))),6);
+      dx+=slump*scale*0.008; dy+=slump*scale*0.006;
+      return [dx,dy];
     };
     ctx.clearRect(0,0,W,H);
     // Bayangan elips lembut di bawah kaki: saat logo naik bayangan
@@ -758,14 +795,16 @@ function initHeroParticles(){
     // Titik debu kecil dua warna murni; tiap titik berloncatan sendiri
     // dengan fase/frekuensi/amplitudo beda, lalu mendarat di home-nya.
     for(const p of points){
-      const hop=hopOf(p);
+      const hop=driftOf(p);
+      const rx=p.hx*Math.cos(tilt)-p.hy*Math.sin(tilt)*0.84,
+            ry=p.hx*Math.sin(tilt)/0.84+p.hy*Math.cos(tilt);
       ctx.globalAlpha=p.alpha;
       // kecerahan per titik, hue tetap murni terpisah
       ctx.fillStyle=p.red
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       ctx.beginPath();
-      ctx.arc(logoX(p.hx)+hop[0], logoY(p.hy)+hop[1], p.size, 0, Math.PI*2);
+      ctx.arc(logoX(rx)+hop[0], logoY(ry)+hop[1], p.size, 0, Math.PI*2);
       ctx.fill();
     }
     ctx.globalAlpha=1;
@@ -1006,7 +1045,10 @@ function initRoomStage(){
   const clamp01 = v => Math.max(0, Math.min(1, v));
   // Fase float bersama untuk partikel dan bayangan tanah, supaya
   // denyut bayangan selalu berlawanan dengan ketinggian logo.
-  const logoFloatPhase=tS=>reduced?0:Math.sin(tS*0.85+1.3);
+  // Float dua tempo tidak sinkron kaku; bayangan memakai fase yang
+  // sama agar tetap berlawanan lembut, bukan berdenyut mekanis.
+  const logoFloatPhase=tS=>reduced?0:
+    (Math.sin(tS*0.85+1.3)+0.45*Math.sin(tS*0.37+0.4))/1.45;
   function fitLogo(){
     const asp=Math.max(0.35,innerWidth/Math.max(1,innerHeight));
     const widthFrac=asp<0.75 ? 0.382
@@ -1306,8 +1348,8 @@ function initRoomStage(){
        if(d>0.25) discard;
        // sprite bulat: inti pekat kecil + tepi lembut sempit,
        // celah antar titik tetap terlihat (bukan blok solid)
-       float core=smoothstep(0.25,0.10,d);
-       float alpha=vAlpha*(0.30+0.70*core);
+       float core=smoothstep(0.25,0.15,d);
+       float alpha=vAlpha*(0.42+0.58*core);
        if(alpha<0.30) discard; // alpha-test: tepi pudar tidak menulis depth
        gl_FragColor=vec4(vCol,alpha); }`);
 
@@ -1745,7 +1787,7 @@ function initRoomStage(){
     LOGO.ratio=(bh/bw)*(LOGO_TALL_Y/LOGO_SLIM_X); fitLogo();
     const grid = phoneLike() ? 3 : 2;
     const layers=[-0.085,-0.0425,0,0.0425,0.085]; // ekstrusi: sisi samping terbaca
-    const home=[], local=[], col=[], dot=[], phase=[], hop=[];
+    const home=[], local=[], col=[], dot=[], phase=[], org=[];
     let greenCount=0, redCount=0;
     // Koordinat lokal ramping: x*0,84, y*1,10. Skala fit diterapkan
     // seragam ke x/y/z tiap frame, jadi resize tidak perlu rebuild.
@@ -1765,6 +1807,16 @@ function initRoomStage(){
       if(red) redCount+=layers.length; else greenCount+=layers.length;
       const lx0=((x-x0)/bw-.5)*LOGO_BASE_W*LOGO_SLIM_X;
       const ly0=(.5-(y-y0)/bh)*hgt*LOGO_TALL_Y;
+      // Tepi glyph (tetangga kosong/beda warna) lebih bebas;
+      // inti stabil agar tD tetap terbaca.
+      let edge=false;
+      for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
+        const nx=x+dx, ny=y+dy;
+        if(nx<x0||ny<y0||nx>x1||ny>y1){ edge=true; break; }
+        const ni=(ny*sw+nx)*4;
+        if(data[ni+3]<=165 || (data[ni+1]>data[ni]+18)!==green){ edge=true; break; }
+      }
+      const freedom=edge?1.0:0.38;
       layers.forEach((lz,li)=>{
         const h1=hash(x,y,li), h2=hash(y,x,li+9), h3=hash(x+31,y+7,li+3);
         // jitter mikro memecah grid teratur: tepi glyph bergerigi debu
@@ -1777,21 +1829,28 @@ function initRoomStage(){
         // volume ekstrusi terbaca, bukan slab datar
         const bright=(0.74+0.38*h3)*(1.06-0.20*depth);
         col.push(c[0]*bright,c[1]*bright,c[2]*bright);
-        // titik jauh lebih kecil dari jarak antar titik: ada celah
-        dot.push(0.36+0.34*h1+0.08*depth, 0.62+0.34*h2);
+        // titik jauh lebih kecil dari jarak antar titik: ada celah.
+        // Tepi sedikit lebih besar & lembut (berbulu empuk), inti pekat.
+        // butiran bean bag: bulat kecil berdesakan, tepi sedikit
+        // lebih besar agar massa granular terbaca; warna persis sama
+        dot.push((0.42+0.38*h1+0.08*depth)*(edge?1.18:1),
+                 0.62+0.34*h2);
         phase.push(h1*6.283);
-        // hop: fase, frekuensi, amplitudo, arah. Sebagian kecil
-        // (±12%) melompat jauh lebih tinggi dari kawanannya.
-        const tall=h3>0.88;
-        hop.push(h3,0.45+0.85*h2,
-                 tall?0.052+0.034*h1:0.016+0.022*h1,
-                 h2*Math.PI*2);
+        // Parameter organik per titik (stride 8): fase1, fase2,
+        // frekuensi dasar, amplitudo drift (tepi bebas, inti stabil),
+        // amplitudo embara (±8% titik, sisanya 0), frekuensi embara,
+        // arah embara, kebebasan tepi/inti.
+        const wander=h3>0.92;
+        org.push(h1*6.283,h2*6.283,0.35+0.75*h2,
+                 (0.021+0.030*h1)*freedom,
+                 wander?0.09+0.07*h1:0,0.06+0.10*h2,
+                 h2*Math.PI*2,freedom);
       });
     }
     const n=home.length/3;
     pt={ n, home:new Float32Array(home),
          local:new Float32Array(local), phase:new Float32Array(phase),
-         hop:new Float32Array(hop),
+         org:new Float32Array(org),
          pos:new Float32Array(home),
          col:new Float32Array(col),
          dot:new Float32Array(dot),
@@ -1831,32 +1890,67 @@ function initRoomStage(){
   function stepParticles(now){
     if(!pt || reduced) return;
     const tS=now/1000;
-    // Denyut napas + float vertikal terbaca: amplitudo 3,82% tinggi
-    // glyph (desktop ±0,047 satuan, ±1,5% tinggi layar), periode
-    // ±7,4 detik. Bayangan tanah memakai fase yang sama.
-    const breath=(1+0.007*Math.sin(tS*0.85))*LOGO.scale;
+    /* Massa granular empuk seperti butiran bean bag (styrofoam):
+       bola-bola kecil berdesakan saling bergeser/berguling halus,
+       - glyph bergeser/miring sangat tipis sebagai satu massa
+         granular (bukan jelly: squash nyaris nol);
+       - geseran granular menjalar glyph: fase bergantung posisi,
+         butiran tetangga bergerak sekelompok dengan lag halus;
+       - tiap titik drift 3D melengkung multi-frekuensi
+         (noise-like) dengan gerbang lambat yang memberi jeda;
+       - ±8% titik sesekali mengembara lebih jauh lalu pulang
+         lembut mengikuti busur; tepi bebas, inti stabil. */
+    const squash=0.006*Math.sin(tS*0.62+0.8)+0.003*Math.sin(tS*1.13+2.4);
+    const breathX=(1+squash)*LOGO.scale, breathY=(1-squash*0.8)*LOGO.scale;
+    const tilt=0.008*Math.sin(tS*0.44+0.6)+0.004*Math.sin(tS*0.91+2.0);
+    const cosT=Math.cos(tilt), sinT=Math.sin(tilt);
     const floatY=0.0382*LOGO.h*logoFloatPhase(tS);
+    const swayX=0.006*LOGO.scale*Math.sin(tS*0.29+1.1);
+    const org=pt.org, local=pt.local, pos=pt.pos, sc=LOGO.scale;
     for(let i=0;i<pt.n;i++){
-      const j=i*3;
-      let lx=pt.local[j]*breath, ly=pt.local[j+1]*breath,
-          lz=pt.local[j+2]*LOGO.scale;
-      // Titik debu berloncatan seperti kutu: tiap titik punya siklus
-      // lompat sendiri (naik busur, geser mikro, mendarat, istirahat
-      // sebentar), bukan gelombang halus dan bukan kelap-kelip.
-      const hi=i*4, cycle=(tS*pt.hop[hi+1]+pt.hop[hi])%1;
-      const duty=0.26+0.20*((pt.phase[i]*1.137)%1); // jeda diam beda-beda
-      if(cycle<duty){
-        const arc=Math.pow(Math.sin(Math.PI*cycle/duty),0.8),
-              amp=pt.hop[hi+2]*LOGO.scale;
-        ly+=amp*arc;
-        lx+=Math.cos(pt.hop[hi+3])*amp*0.42*arc;
-        lz+=Math.sin(pt.hop[hi+3])*amp*0.42*arc;
+      const j=i*3, oi=i*8;
+      const hx=local[j], hy=local[j+1];
+      // squash + tilt lunak seluruh massa
+      let lx=(hx*cosT-hy*sinT)*breathX;
+      let ly=(hx*sinT+hy*cosT)*breathY;
+      let lz=local[j+2]*sc;
+      const p1=org[oi], p2=org[oi+1], f=org[oi+2];
+      const gate=0.30+0.70*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p1),2);
+      const amp=org[oi+3]*sc*gate;
+      lx+=amp*(0.62*Math.sin(tS*f+p1)+0.38*Math.sin(tS*f*2.31+p2*1.3));
+      ly+=amp*(0.55*Math.sin(tS*f*1.37+p2)+0.45*Math.sin(tS*f*0.71+p1*2.1))
+          +amp*0.55*Math.pow(Math.max(0,Math.sin(tS*f*0.83+p2)),3);
+      lz+=amp*0.85*(0.60*Math.sin(tS*f*0.61+p1*1.7)
+                    +0.40*Math.sin(tS*f*1.91+p2*0.7));
+      // berguling halus menempel tetangga: orbit lingkaran kecil
+      const rollA=tS*f*2.9+p2*2.7, rollR=amp*0.45;
+      lx+=Math.cos(rollA)*rollR; ly+=Math.sin(rollA)*rollR*0.8;
+      const wAmp=org[oi+4];
+      if(wAmp){
+        // embara sesekali: selubung tajam, arah berputar pelan,
+        // naik busur lalu pulang lembut ke home
+        const w=Math.pow(Math.max(0,Math.sin(tS*org[oi+5]*6.283+p1)),6);
+        if(w>0.001){
+          const a=org[oi+6]+0.7*Math.sin(tS*0.13+p2), wa=wAmp*sc*w;
+          lx+=Math.cos(a)*wa;
+          ly+=Math.sin(a)*wa*0.8+Math.sin(w*Math.PI)*wAmp*sc*0.35;
+          lz+=Math.sin(a*1.7+p2)*wa*0.55;
+        }
       }
-      // sisa aliran sangat tipis agar massa tetap terasa menyatu
-      lz+=0.006*LOGO.scale*Math.sin(lx*3.4 - tS*1.55 + ly*2.1 + pt.phase[i]*0.35);
-      pt.pos[j]  =LOGO.x+lx;
-      pt.pos[j+1]=LOGO.y+floatY+ly;
-      pt.pos[j+2]=LOGO.z+lz;
+      // geseran granular menjalar melintasi glyph (panjang gelombang
+      // pendek = kelompok butiran), tepi lebih bebas, inti tenang
+      const free=org[oi+7];
+      const wave=Math.sin(hx*5.4+hy*6.6-tS*1.35);
+      lx+=wave*0.008*sc*(0.4+0.6*free);
+      ly+=Math.cos(hx*4.6-hy*5.8-tS*1.12)*0.007*sc*(0.4+0.6*free);
+      lz+=Math.sin(hx*4.2+hy*5.2-tS*1.15+p1*0.15)*0.011*sc*(0.4+0.6*free);
+      // longsoran granular sesekali: kelompok butiran merosot
+      // miring pelan lalu kembali, seperti isi bean bag bergeser
+      const slump=Math.pow(Math.max(0,Math.sin(hx*1.9-tS*0.23+Math.sin(hy*2.3))),6);
+      lx+=slump*0.010*sc*free; ly-=slump*0.008*sc*free;
+      pos[j]  =LOGO.x+swayX+lx;
+      pos[j+1]=LOGO.y+floatY+ly;
+      pos[j+2]=LOGO.z+lz;
     }
   }
 
