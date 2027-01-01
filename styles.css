@@ -1747,3 +1747,35 @@ body.route-home .site-header:not(.scrolled) .btn-header:focus-visible,
   .site-header .btn-header .btn-arrow{transition:none}
   .site-header .btn-header:hover{transform:none}
 }
+
+/* ===== tombolhidup: cahaya lembut mengalir di dalam pill kaca =====
+   Pola dari video referensi: blob cahaya lunak bergeser pelan di dalam
+   tombol, highlight atas berdenyut halus. Versi DPT: tetap transparan
+   minimalist, putih/teal-hijau sangat tipis, bukan ungu pekat.
+   Hanya transform/opacity, ter-clip overflow pill, teks di atas. */
+body.route-home .site-header:not(.scrolled) .btn-header::after,
+.site-header .btn-header::after{
+  content:"";position:absolute;z-index:0;pointer-events:none;
+  left:-35%;top:-70%;width:170%;height:240%;border-radius:50%;
+  background:
+    radial-gradient(closest-side,rgba(255,255,255,.16),rgba(255,255,255,0) 72%) 22% 38%/46% 58% no-repeat,
+    radial-gradient(closest-side,rgba(94,234,190,.13),rgba(94,234,190,0) 72%) 72% 62%/52% 64% no-repeat,
+    radial-gradient(closest-side,rgba(34,197,140,.09),rgba(34,197,140,0) 72%) 48% 82%/44% 52% no-repeat;
+  opacity:.75;will-change:transform,opacity;
+  animation:btnGlassDrift 9s ease-in-out infinite alternate}
+body.route-home .site-header:not(.scrolled) .btn-header::before,
+.site-header .btn-header::before{
+  will-change:opacity;
+  animation:btnGlassHighlight 9s ease-in-out infinite alternate}
+@keyframes btnGlassDrift{
+  0%{transform:translate3d(-7%,-3%,0) scale(1) rotate(-2deg);opacity:.62}
+  50%{transform:translate3d(1%,3%,0) scale(1.06) rotate(1deg);opacity:.85}
+  100%{transform:translate3d(8%,-2%,0) scale(1.02) rotate(3deg);opacity:.68}}
+@keyframes btnGlassHighlight{
+  0%{opacity:.55}50%{opacity:1}100%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){
+  body.route-home .site-header:not(.scrolled) .btn-header::after,
+  .site-header .btn-header::after,
+  body.route-home .site-header:not(.scrolled) .btn-header::before,
+  .site-header .btn-header::before{animation:none}
+}
