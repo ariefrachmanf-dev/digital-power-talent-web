@@ -720,16 +720,19 @@ function initHeroParticles(){
     // Pusat diturunkan agar kaki logo tetap dekat tanjung, dengan ruang
     // napas dari header/sambutan di atas dan dock di bawah.
     const asp=W/H;
-    // Golden ratio: lebar logo depan ~61,8% layar HP dan ~23,6%
-    // (38,2/1,618) desktop; tingginya ~38,2% layar desktop.
-    const widthFrac=asp<0.75 ? 0.616-(asp-0.46)*0.58
-      : asp<1.33 ? 0.435-(asp-0.75)*0.30
-      : Math.max(0.202,0.261-(asp-1.33)*0.10);
-    // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan 1,10.
-    // Skala dasar dinaikkan 1,07 agar lebar tampil hanya ±10% lebih
-    // sempit dari logofit, sementara tingginya naik dan tetap fit.
-    const scale=Math.min(W*widthFrac,H*0.36,460)*1.07,
-      ox=W*(phoneLike()?0.618:0.5), oy=H*(phoneLike()?0.573:0.52);
+    // Golden ratio logo melayang: desktop lebar 23,6% layar
+    // (38,2/phi) dan tinggi maks 38,2%; HP portrait lebar 38,2%
+    // agar jauh lebih kecil dari sebelumnya dan tidak overflow.
+    // Transisi tablet dibuat halus, landscape dibatasi tingginya.
+    const widthFrac=asp<0.75 ? 0.382
+      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
+      : Math.min(0.236,0.382/asp);
+    // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan
+    // 1,10. Skala dikompensasi agar lebar tampil tepat widthFrac.
+    const scale=Math.min(W*widthFrac/0.84,H*0.382/0.858),
+      ox=W*0.618,
+      floatPhase=reduced?0:Math.sin(now/1000*0.85+1.3),
+      oy=H*0.382+floatPhase*H*0.012;
     const logoX=v=>ox+v*scale*0.84, logoY=v=>oy+v*scale*0.858;
     const hopOf=p=>{
       if(reduced) return [0,0];
@@ -739,6 +742,19 @@ function initHeroParticles(){
       return [Math.cos(p.hopDir)*p.hopAmp*0.42*arc,-p.hopAmp*arc];
     };
     ctx.clearRect(0,0,W,H);
+    // Bayangan elips lembut di bawah kaki: saat logo naik bayangan
+    // mengecil dan memudar, saat turun membesar dan menguat.
+    const shadowPulse=0.5+0.5*floatPhase;
+    ctx.save();
+    ctx.globalAlpha=0.30-0.11*shadowPulse;
+    ctx.fillStyle="rgb(0,12,8)";
+    ctx.beginPath();
+    ctx.ellipse(ox+scale*0.035,oy+scale*0.62,
+      scale*(0.39-0.045*shadowPulse),scale*(0.075-0.012*shadowPulse),
+      0,0,Math.PI*2);
+    ctx.filter="blur(10px)";
+    ctx.fill();
+    ctx.restore();
     // Titik debu kecil dua warna murni; tiap titik berloncatan sendiri
     // dengan fase/frekuensi/amplitudo beda, lalu mendarat di home-nya.
     for(const p of points){
@@ -971,28 +987,50 @@ function initRoomStage(){
   const isGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
   if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ stage.classList.add("landscape-fallback"); initHeroParticles(); return; }
 
-  /* Fit logo satu layar + proporsi ramping: glyph asli lebar/pendek
-     (rasio tinggi/lebar ±0,77) sehingga terasa gepeng dan t/D terpisah.
-     Koordinat lokal disempitkan horizontal 0,84 dan ditinggikan
-     vertikal 1,10; rasio baru ±1,00. Lebar tampil dibuat ±10% lebih
-     sempit dari logofit (±57% HP, ±23% desktop 16:10) supaya tinggi
-     barunya tetap fit, dan kaki dijangkar y=-0,80 di tanjung. */
+  /* Logo melayang golden ratio + proporsi ramping: glyph asli
+     lebar/pendek (rasio tinggi/lebar ±0,77), jadi koordinat lokal
+     disempitkan horizontal 0,84 dan ditinggikan vertikal 1,10;
+     rasio baru ±1,00. Ukuran dihitung dari proyeksi kamera depan
+     yang sebenarnya (radius 3,32, FOV 0,90 rad): desktop lebar
+     23,6% layar (38,2/phi) dengan tinggi maks 38,2%, HP portrait
+     lebar 38,2% agar kecil dan tidak overflow, landscape dibatasi
+     tinggi 38,2%. Kaki tidak lagi menempel tanah/pedestal: celah
+     udara di bawah logo = 38,2% tinggi glyph di atas tanah
+     (GROUND_Y=-0,85), lalu float pelan menaik-turunkan massa. */
   const LOGO_BASE_W = 1.85;
   const LOGO_SLIM_X = 0.84, LOGO_TALL_Y = 1.10;
-  const LOGO = {x:0, y:-0.15, z:0, w:1.29, h:1.29, ratio:1.0,
-                bottom:-0.80, scale:1.29/(LOGO_BASE_W*LOGO_SLIM_X)};
+  const LOGO_GROUND_Y = -0.85;
+  const LOGO = {x:0, y:0.22, z:0, w:1.22, h:1.22, ratio:1.0,
+                bottom:-0.39, gap:0.46, widthFrac:0.236,
+                scale:1.22/(LOGO_BASE_W*LOGO_SLIM_X)};
   const clamp01 = v => Math.max(0, Math.min(1, v));
+  // Fase float bersama untuk partikel dan bayangan tanah, supaya
+  // denyut bayangan selalu berlawanan dengan ketinggian logo.
+  const logoFloatPhase=tS=>reduced?0:Math.sin(tS*0.85+1.3);
   function fitLogo(){
     const asp=Math.max(0.35,innerWidth/Math.max(1,innerHeight));
-    const widthFrac=asp<0.75 ? 0.61-(asp-0.46)*0.45
-      : asp<1.33 ? 0.46-(asp-0.75)*0.32
-      : Math.max(0.215,0.275-(asp-1.33)*0.10);
-    // Tinggi pandang dunia di bidang logo saat drone di depan/terdekat:
-    // jarak kamera ±3,50 dan fovy 0,96 rad -> ±3,66 satuan dunia.
-    const visibleH=3.66;
-    LOGO.w=Math.max(0.92,Math.min(1.37,widthFrac*0.90*visibleH*asp));
-    LOGO.h=LOGO.w*LOGO.ratio;
-    LOGO.y=LOGO.bottom+LOGO.h/2;
+    const widthFrac=asp<0.75 ? 0.382
+      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
+      : Math.min(0.236,0.382/(asp*LOGO.ratio));
+    // Iterasi kecil: jarak kamera depan bergantung pada pusat logo,
+    // pusat bergantung pada tinggi glyph dan celah melayangnya.
+    // Koreksi perspektif offset golden: bbox glyph terproyeksi
+    // ±5-14% lebih lebar dari rumus bidang datar, jadi dikecilkan
+    // agar lebar tampil nyata tepat di target golden-nya.
+    const perspCorr=asp<0.75 ? 0.955
+      : asp<1.33 ? 0.955-(asp-0.75)*(0.045/0.58)
+      : Math.max(0.88,0.91-Math.max(0,asp-1.6)*0.054);
+    let y=LOGO.y, w=LOGO.w, h=LOGO.h;
+    for(let i=0;i<4;i++){
+      const dist=Math.hypot(3.32,0.418-y);
+      w=widthFrac*perspCorr*2*dist*Math.tan(0.45)*asp;
+      h=w*LOGO.ratio;
+      y=LOGO_GROUND_Y+0.382*h+h/2;
+    }
+    LOGO.widthFrac=widthFrac;
+    LOGO.w=w; LOGO.h=h; LOGO.y=y;
+    LOGO.gap=0.382*h;
+    LOGO.bottom=LOGO_GROUND_Y+LOGO.gap;
     LOGO.scale=LOGO.w/(LOGO_BASE_W*LOGO_SLIM_X);
   }
   fitLogo();
@@ -1039,6 +1077,7 @@ function initRoomStage(){
     `precision highp float; varying vec2 vNdc;
      uniform vec3 uCam; uniform vec3 uFwd; uniform vec3 uRight; uniform vec3 uUp;
      uniform float uTan; uniform float uAsp; uniform float uTime;
+     uniform vec3 uLogoShadow; // x=kekuatan, y/z=radius elips tanah
      uniform vec4 uDucks[3];
      const float GROUND_Y=-0.85;
      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -1191,7 +1230,14 @@ function initRoomStage(){
                       *step(0.0,k)*step(k,8.0);
            col=mix(col,vec3(0.20,0.23,0.20),stone*0.9);
            float mound=smoothstep(1.02,0.42,length(wp.xz));
-           col=mix(col,vec3(0.03,0.20,0.12),mound*0.55);
+           col=mix(col,vec3(0.03,0.20,0.12),mound*0.22);
+           // Bayangan lembut logo melayang di tanah tanjung, sedikit
+           // bergeser ke tenggara menjauhi cahaya horizon barat laut.
+           // Kekuatan/radius berdenyut berlawanan fase float logo.
+           vec2 shP=(wp.xz-vec2(0.07,0.09))/max(uLogoShadow.yz,vec2(0.05));
+           float shD=dot(shP,shP);
+           float shadow=(1.0-smoothstep(0.18,1.0,shD))*uLogoShadow.x;
+           col*=1.0-shadow;
            col=mix(col,fogCol,(1.0-exp(-tBest*0.020))*0.55);
          } else {
            // danau: refleksi langit/bukit/pohon sektor dari titik air nyata
@@ -1470,9 +1516,12 @@ function initRoomStage(){
       // (NDC +0,236) dan 38,2% saat belakang (NDC -0,236),
       // bergeser halus melewati tengah saat samping.
       logoX:  0.236*c + 0.06*s,
-      // Headroom logo depan ~38,2% tinggi layar; pusat logo
-      // 57,3% dari atas di depan, naik halus saat reveal.
-      logoY: -0.103 - 0.043*c + 0.01*s
+      // Pusat logo melayang di garis golden atas 38,2% dari atas
+      // layar di semua sudut (NDC +0,246 mengompensasi perspektif
+      // offset): ruang udara dan tanah/bayangan terbaca di
+      // bawahnya, header tetap aman karena tinggi glyph maks
+      // 38,2% (tepi atas >=19,1% layar).
+      logoY: 0.246
     };
   }
   window.__dptCameraPro={shotAt,
@@ -1481,7 +1530,8 @@ function initRoomStage(){
     maxAccDegPerSec2:0.10*360, dragMaxAccDegPerSec2:0.17*360,
     maxJerkDegPerSec3:0.34*360,
     bankMaxDeg:0.022*180/Math.PI,
-    golden:{frontLogoXPct:61.8,backLogoXPct:38.2,frontHeadroomPct:38.2}};
+    golden:{frontLogoXPct:61.8,backLogoXPct:38.2,logoCenterYPct:38.2,
+            frontWidthPct:23.6,phoneWidthPct:38.2}};
 
   /* ===== enam bab tulisan, orbit linear 0-300 derajat =====
      6 bab x 60 derajat, pusat bab 0/60/120/180/240/300,
@@ -1749,7 +1799,9 @@ function initRoomStage(){
          dotBuf:gl.createBuffer() };
     // Bukti terukur untuk verifikasi: hanya 2 warna, 0 campuran.
     window.__dptLogoParticles={n,green:greenCount,red:redCount,mixed:0,
-      uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h};
+      uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h,
+      widthFrac:LOGO.widthFrac,centerY:LOGO.y,bottom:LOGO.bottom,
+      groundY:LOGO_GROUND_Y,airGap:LOGO.gap,floating:true};
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.col,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
@@ -1758,6 +1810,12 @@ function initRoomStage(){
 
   function resize(){
     fitLogo(); // ukuran logo mengikuti rasio layar saat resize/rotasi
+    if(pt && reduced){ // statis tetap mengikuti ukuran/posisi golden
+      for(let i=0;i<pt.n;i++){ const j=i*3;
+        pt.pos[j]=LOGO.x+pt.local[j]*LOGO.scale;
+        pt.pos[j+1]=LOGO.y+pt.local[j+1]*LOGO.scale;
+        pt.pos[j+2]=LOGO.z+pt.local[j+2]*LOGO.scale; }
+    }
     const r=stage.querySelector(".hero-sticky").getBoundingClientRect();
     const dpr=Math.min(phoneLike()?1.25:1.5,devicePixelRatio||1)*renderScale;
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
@@ -1765,18 +1823,19 @@ function initRoomStage(){
     gl.viewport(0,0,canvas.width,canvas.height);
   }
 
-  /* Debu logo hidup mandiri: napas, melayang tipis, aliran halus,
-     dan lompatan per titik. Logo tetap berdiri tegak di titiknya di
-     tanjung; gerakan kursor biasa tidak mengubah orientasi logo,
-     posisi kamera/lanskap, maupun partikel. Orbit hanya dari
-     drag, roda mouse, dan panah keyboard. */
+  /* Debu logo hidup mandiri: napas, melayang di udara, aliran
+     halus, dan lompatan per titik. Logo tegak di titik golden-nya
+     di atas tanjung, tidak menempel tanah; gerakan kursor biasa
+     tidak mengubah orientasi logo, posisi kamera/lanskap, maupun
+     partikel. Orbit hanya dari drag, roda mouse, panah keyboard. */
   function stepParticles(now){
     if(!pt || reduced) return;
     const tS=now/1000;
-    // denyut napas: skala glyph membesar-mengecil sangat halus +
-    // melayang vertikal tipis, seperti massa hidup yang tenang.
+    // Denyut napas + float vertikal terbaca: amplitudo 3,82% tinggi
+    // glyph (desktop ±0,047 satuan, ±1,5% tinggi layar), periode
+    // ±7,4 detik. Bayangan tanah memakai fase yang sama.
     const breath=(1+0.007*Math.sin(tS*0.85))*LOGO.scale;
-    const floatY=0.006*LOGO.scale*Math.sin(tS*0.62+1.3);
+    const floatY=0.0382*LOGO.h*logoFloatPhase(tS);
     for(let i=0;i<pt.n;i++){
       const j=i*3;
       let lx=pt.local[j]*breath, ly=pt.local[j+1]*breath,
@@ -1817,7 +1876,7 @@ function initRoomStage(){
     // yang diinginkan di layar, diskalakan jarak + FOV + aspek agar
     // pergeseran NDC-nya sama di desktop dan HP. Basis awal dari
     // pusat logo, lalu basis final dari titik pandang hasil offset.
-    const baseLook=[LOGO.x,LOGO.y+0.05,LOGO.z];
+    const baseLook=[LOGO.x,LOGO.y,LOGO.z];
     let fwd=[baseLook[0]-camPos[0],baseLook[1]-camPos[1],baseLook[2]-camPos[2]];
     const dist=Math.hypot(...fwd); fwd=fwd.map(v=>v/dist);
     let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1;
@@ -1853,6 +1912,13 @@ function initRoomStage(){
     gl.uniform1f(U("uTan"),tanF);
     gl.uniform1f(U("uAsp"),asp);
     gl.uniform1f(U("uTime"),nowS);
+    // Bayangan tanah berdenyut mengikuti float: logo naik ->
+    // bayangan mengecil/memudar; logo turun -> membesar/menguat.
+    const floatPulse=0.5+0.5*logoFloatPhase(nowS);
+    gl.uniform3f(U("uLogoShadow"),
+      0.42-0.16*floatPulse,
+      LOGO.w*(0.50-0.07*floatPulse),
+      LOGO.w*(0.24-0.035*floatPulse));
     // bebek hanya berenang bolak-balik di danau utara-barat
     // (azimuth th: 0 utara, -90 barat), tidak mengelilingi logo
     const ducks=new Float32Array(12);

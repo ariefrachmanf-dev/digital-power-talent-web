@@ -1943,3 +1943,15 @@ body.route-home .site-header:not(.scrolled) .btn-header::before,
   .loader-center{animation:none}
   #loader.welcoming .loader-center{transition:none;transform:translate(-50%,-50%)}
 }
+
+/* ===== logomelayang: fallback logo kecil di titik golden =====
+   Pusat 61,8% x 38,2% y. Lebar tampil desktop 23,6% layar
+   (elemen 28,1vw karena scaleX 0,84), tinggi maks 38,2dvh;
+   HP portrait lebar tampil 38,2% (elemen 45,5vw). */
+.room-stage .particle-fallback{
+  left:61.8%;top:38.2%;
+  width:min(28.1vw,44.3dvh);
+  transform:translate(-50%,-50%) scale(.84,1.10)}
+@media(max-width:820px) and (orientation:portrait){
+  .room-stage .particle-fallback{left:61.8%;top:38.2%;width:45.5vw}
+}
