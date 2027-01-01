@@ -1193,3 +1193,31 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 }
 @media(max-width:1639px){.site-header .brand-text{display:inline}}
 @media(max-width:820px){.site-header .brand-text{display:none}}
+
+
+/* ===== headermenyatu: header transparan total menyatu lanskap =====
+   Seperti referensi: wordmark kiri, menu teks putih kapital lega di tengah
+   tanpa pil/kotak/blur/border, ikon tema, pil outline Hubungi Kami kanan.
+   Menu tetap lengkap 11 item; aktif = teks hijau + garis bawah halus. */
+.site-header,.site-header.scrolled{background:transparent;border:0;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+.site-header .main-nav{gap:clamp(16px,1.4vw,26px);padding:0;border-radius:0;
+  background:transparent;border:0;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none}
+.site-header .main-nav a{font-size:12px;font-weight:600;letter-spacing:.12em;
+  text-transform:uppercase;padding:12px 2px;border-radius:0;color:#fff;
+  background:transparent;text-shadow:0 1px 14px rgba(1,16,9,.55)}
+.site-header .main-nav a::after{display:block;content:"";position:absolute;left:0;right:0;
+  bottom:6px;height:2px;border-radius:99px;
+  background:linear-gradient(90deg,#54e39a 61.8%,#ff5a52);
+  transform:scaleX(0);transform-origin:left;transition:transform .45s var(--ease)}
+.site-header .main-nav a:hover{background:transparent;color:#b9f4d2}
+.site-header .main-nav a:hover::after{transform:scaleX(1)}
+.site-header .main-nav a.active{background:transparent;color:#54e39a}
+.site-header .main-nav a.active::after{transform:scaleX(1)}
+.site-header .icon-btn:hover{background:transparent;color:#b9f4d2}
+.site-header .btn-header{background:transparent}
+@media(max-width:820px){
+  .site-header .main-nav{gap:22px;padding:0}
+  .site-header .main-nav a{font-size:11.5px;padding:10px 2px}
+}
