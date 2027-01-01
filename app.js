@@ -1156,20 +1156,28 @@ function initRoomStage(){
   fitLogo();
   let destroyed = false, visible = true, raf = null, last = performance.now();
   let renderScale = 1, frameEma = 16.7, frameCount = 0;
+  let adaptiveWarmUntil = performance.now()+2500;
   let current = 0, target = 0, glReady = false, fallbackDone = false;
   const loadState = {done:0, total:100};
   window.__dptRoomFrames = loadState;
 
   /* ---- matriks minimal (column-major) ---- */
+  // Matriks ditulis ke buffer yang disiapkan sekali (tanpa alokasi
+  // per frame): persp/look/mul mengisi array tujuan yang sama.
   const M = {
-    persp(fovy, asp, n, f){ const t=1/Math.tan(fovy/2), d=1/(n-f);
-      return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)*d,-1, 0,0,2*f*n*d,0]); },
-    look(e,c,up){ let zx=e[0]-c[0],zy=e[1]-c[1],zz=e[2]-c[2]; let l=Math.hypot(zx,zy,zz); zx/=l;zy/=l;zz/=l;
+    persp(o,fovy, asp, n, f){ const t=1/Math.tan(fovy/2), d=1/(n-f);
+      o[0]=t/asp;o[1]=0;o[2]=0;o[3]=0; o[4]=0;o[5]=t;o[6]=0;o[7]=0;
+      o[8]=0;o[9]=0;o[10]=(f+n)*d;o[11]=-1; o[12]=0;o[13]=0;o[14]=2*f*n*d;o[15]=0;
+      return o; },
+    look(o,e,c,up){ let zx=e[0]-c[0],zy=e[1]-c[1],zz=e[2]-c[2]; let l=Math.hypot(zx,zy,zz); zx/=l;zy/=l;zz/=l;
       let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx; l=Math.hypot(xx,xy,xz)||1; xx/=l;xy/=l;xz/=l;
       const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
-      return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
-        -(xx*e[0]+xy*e[1]+xz*e[2]), -(yx*e[0]+yy*e[1]+yz*e[2]), -(zx*e[0]+zy*e[1]+zz*e[2]), 1]); },
-    mul(a,b){ const o=new Float32Array(16);
+      o[0]=xx;o[1]=yx;o[2]=zx;o[3]=0; o[4]=xy;o[5]=yy;o[6]=yz;o[7]=0;
+      o[8]=xz;o[9]=yz;o[10]=zz;o[11]=0;
+      o[12]=-(xx*e[0]+xy*e[1]+xz*e[2]); o[13]=-(yx*e[0]+yy*e[1]+yz*e[2]);
+      o[14]=-(zx*e[0]+zy*e[1]+zz*e[2]); o[15]=1;
+      return o; },
+    mul(o,a,b){
       for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; }
       return o; },
     trs(t,q,s){ const [x,y,z,w]=q, x2=x+x,y2=y+y,z2=z+z;
@@ -1594,6 +1602,42 @@ function initRoomStage(){
     up(grass.posBuf,pos); up(grass.dataBuf,data); up(grass.edgeBuf,edge);
   }
   buildGrass();
+  // Lokasi uniform/attribute dicari sekali, bukan tiap frame:
+  // getUniformLocation/getAttribLocation per frame itu kerja
+  // string+driver yang murni terbuang.
+  const GL_LOC={
+    bg:{aPos:gl.getAttribLocation(bgProg,"aPos"),
+      uCam:gl.getUniformLocation(bgProg,"uCam"),
+      uFwd:gl.getUniformLocation(bgProg,"uFwd"),
+      uRight:gl.getUniformLocation(bgProg,"uRight"),
+      uUp:gl.getUniformLocation(bgProg,"uUp"),
+      uTan:gl.getUniformLocation(bgProg,"uTan"),
+      uAsp:gl.getUniformLocation(bgProg,"uAsp"),
+      uTime:gl.getUniformLocation(bgProg,"uTime"),
+      uLogoShadow:gl.getUniformLocation(bgProg,"uLogoShadow"),
+      uDucks:gl.getUniformLocation(bgProg,"uDucks")},
+    grass:{aPos:gl.getAttribLocation(grassProg,"aPos"),
+      aData:gl.getAttribLocation(grassProg,"aData"),
+      aEdge:gl.getAttribLocation(grassProg,"aEdge"),
+      uMVP:gl.getUniformLocation(grassProg,"uMVP"),
+      uTime:gl.getUniformLocation(grassProg,"uTime")},
+    pt:{aPos:gl.getAttribLocation(ptProg,"aPos"),
+      aCol:gl.getAttribLocation(ptProg,"aCol"),
+      aDot:gl.getAttribLocation(ptProg,"aDot"),
+      uMVP:gl.getUniformLocation(ptProg,"uMVP"),
+      uSize:gl.getUniformLocation(ptProg,"uSize"),
+      uCamDist:gl.getUniformLocation(ptProg,"uCamDist"),
+      uH:gl.getUniformLocation(ptProg,"uH")}
+  };
+  // Scratch per frame yang dipakai ulang (tanpa alokasi/GC):
+  const mvpScratch=new Float32Array(16), perspScratch=new Float32Array(16),
+        lookScratch=new Float32Array(16), ducksScratch=new Float32Array(12),
+        projScratch=new Float32Array(3);
+  const duckCfg=[{r:6.2,c:-0.90,amp:0.55,sp:0.050,ph:0.0},
+                 {r:7.4,c:-1.70,amp:0.40,sp:0.040,ph:2.1},
+                 {r:5.4,c:-0.25,amp:0.45,sp:0.062,ph:4.2}];
+  const stickyEl=stage.querySelector(".hero-sticky");
+  let sizeDirty=true, cachedStageW=0, cachedStageH=0, cachedDpr=0;
 
   let pt = null;          // partikel logo 3D
   const camPos = [0,0.45,3.45];
@@ -1698,30 +1742,18 @@ function initRoomStage(){
      kecepatan putar dan kembali level saat berhenti. */
   let orbitVel = 0, orbitAcc = 0;        // putaran/detik, putaran/detik^2
   let bank = 0;                          // roll horizon aktual (rad)
-  function shotAt(phase){
+  const shotScratch={radius:0,height:0,fov:0,logoX:0,logoY:0.246};
+  function shotAt(phase,out){
     const a=phase*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
-    return {
-      // ARC+DOLLY asimetris: 3,32 depan (push-in hero) ->
-      // 4,33/4,07 samping -> 4,76 belakang (pull-out reveal)
-      radius: 4.12 - 0.72*c + 0.13*s - 0.08*Math.cos(2*a),
-      // CRANE: 0,42 depan (rendah heroik) -> 1,08/0,80 samping ->
-      // 1,58 belakang (naik dramatis untuk reveal lanskap)
-      height: 0.97 - 0.58*c + 0.14*s + 0.05*Math.sin(2*a+0.6),
-      // LENSA: 51,6 derajat depan (rapat) -> 59,6 belakang (lebar)
-      fov:    0.97 - 0.07*c + 0.02*s,
-      // GOLDEN RATIO: pusat logo tepat di garis 61,8% saat depan
-      // (NDC +0,236) dan 38,2% saat belakang (NDC -0,236),
-      // bergeser halus melewati tengah saat samping.
-      logoX:  0.236*c + 0.06*s,
-      // Pusat logo melayang di garis golden atas 38,2% dari atas
-      // layar di semua sudut (NDC +0,246 mengompensasi perspektif
-      // offset): ruang udara dan tanah/bayangan terbaca di
-      // bawahnya, header tetap aman karena tinggi glyph maks
-      // 38,2% (tepi atas >=19,1% layar).
-      logoY: 0.246
-    };
+    const shot=out||shotScratch;
+    shot.radius=4.12-0.72*c+0.13*s-0.08*Math.cos(2*a);
+    shot.height=0.97-0.58*c+0.14*s+0.05*Math.sin(2*a+0.6);
+    shot.fov=0.97-0.07*c+0.02*s;
+    shot.logoX=0.236*c+0.06*s;
+    shot.logoY=0.246;
+    return shot;
   }
-  window.__dptCameraPro={shotAt,
+  window.__dptCameraPro={shotAt:(phase)=>({...shotAt(phase,{})}),
     pattern:"arc-reveal+dolly+foreground-depth+crane+lens+golden-ratio, long jerk-limited servo",
     maxDegPerSec:0.05*360, dragMaxDegPerSec:0.085*360,
     maxAccDegPerSec2:0.10*360, dragMaxAccDegPerSec2:0.17*360,
@@ -1795,11 +1827,12 @@ function initRoomStage(){
   function partWeight(off){
     return smoother01(-28.5,-28,off)*(1-smoother01(28,28.5,off));
   }
-  function partWeights(deg){
-    const w=[];
+  const partWeightsScratch=new Float32Array(PART_COUNT);
+  function partWeights(deg,out){
+    const w=out||partWeightsScratch;
     for(let i=0;i<PART_COUNT;i++){
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
-      w.push(partWeight(off));
+      w[i]=partWeight(off);
     }
     return w;
   }
@@ -1851,62 +1884,77 @@ function initRoomStage(){
     const i=Math.max(0,Math.min(PART_COUNT-1,Math.floor((deg+PART_DEG/2)/PART_DEG)));
     return PART_SIDES[i];
   }
+  let lastPartsPhase=null, lastPartsPanelOpen=null;
   function updateParts(phase){
     if(!partIntro||!partEls.length) return;
+    const panelOpen=document.body.classList.contains("panel-open");
+    // Teks bab tersembunyi saat panel terbuka: lewati tulis DOM
+    // per frame, paksa satu update penuh saat panel tertutup lagi.
+    // Fase yang tidak berubah juga tidak perlu ditulis ulang.
+    if(panelOpen){ updateSceneEnd(phase); lastPartsPanelOpen=true; return; }
+    if(lastPartsPhase!==null && Math.abs(phase-lastPartsPhase)<1e-7 &&
+       lastPartsPanelOpen===false) return;
+    lastPartsPhase=phase; lastPartsPanelOpen=false;
     const deg=(((phase%1)+1)%1)*360;
     updateSceneEnd(phase);
     const w=partWeights(deg);
-    // Dominan = pusat part terdekat, untuk bab aktif.
     const dom=Math.max(0,Math.min(PART_COUNT-1,Math.round(deg/PART_DEG)));
-    partEls.forEach((el,i)=>{
+    for(let i=0;i<PART_COUNT;i++){
+      const el=partEls[i];
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
       const visible=w[i]>0.01;
-      el.style.opacity=w[i].toFixed(3);
-      el.style.transform=`scale(${(0.996+0.004*w[i]).toFixed(4)})`;
-      el.style.visibility=visible?"visible":"hidden";
-      el.classList.toggle("is-active",i===dom&&w[i]>0.6);
-      // Hanya part yang sedang tampil yang dianimasikan per frame.
+      if(visible||partWasVisible[i]||dom===i){
+        el.style.opacity=w[i].toFixed(3);
+        el.style.transform="scale("+(0.996+0.004*w[i]).toFixed(4)+")";
+        el.style.visibility=visible?"visible":"hidden";
+        el.classList.toggle("is-active",i===dom&&w[i]>0.6);
+      }
       if(visible||partWasVisible[i]){
         const items=partReveal[i], n=items.length;
-        items.forEach((item,j)=>{
-          const st=reduced?{enter:1,exit:1,p:1}:revealState(off,j,n);
-          item.style.setProperty("--rv",st.p.toFixed(3));
-          // Masuk dari bawah-kanan halus, keluar naik ke kiri
-          // mengikuti arah putaran; skew sangat kecil seperti
-          // distorsi editorial sesaat di referensi.
+        for(let j=0;j<n;j++){
+          const item=items[j];
+          let enter=1, exit=1, p=1;
+          if(!reduced){
+            const f=n>1?j/(n-1):0;
+            enter=smoother01(-28+f*4,-22+f*4,off);
+            exit=1-smoother01(18+(1-f)*4,24+(1-f)*4,off);
+            p=enter<exit?enter:exit;
+          }
+          item.style.setProperty("--rv",p.toFixed(3));
           item.style.setProperty("--rv-x",
-            `${((1-st.enter)*12-(1-st.exit)*16).toFixed(1)}px`);
+            ((1-enter)*12-(1-exit)*16).toFixed(1)+"px");
           item.style.setProperty("--rv-y",
-            `${((1-st.enter)*20-(1-st.exit)*26).toFixed(1)}px`);
+            ((1-enter)*20-(1-exit)*26).toFixed(1)+"px");
           item.style.setProperty("--rv-skew",
-            `${((1-st.enter)*-1.6+(1-st.exit)*1.2).toFixed(2)}deg`);
-        });
-        partCounts[i].forEach(c=>{
+            ((1-enter)*-1.6+(1-exit)*1.2).toFixed(2)+"deg");
+        }
+        const counts=partCounts[i];
+        for(let j=0;j<counts.length;j++){
+          const c=counts[j];
           const p=reduced?1:revealProgress(off,Math.max(0,n-2),n);
           const val=Math.round(c.target*(1-Math.pow(1-p,3)));
           if(val!==c.shown){ c.shown=val;
             c.n.textContent=c.prefix+val+c.suffix; }
-        });
+        }
       }
       partWasVisible[i]=visible;
-    });
+    }
     if(dom!==partDominant){
       partDominant=dom;
-      partEls.forEach((el,i)=>{ el.setAttribute("aria-hidden",i===dom?"false":"true");
-        if("inert" in el) el.inert=i!==dom; });
+      for(let i=0;i<PART_COUNT;i++){
+        partEls[i].setAttribute("aria-hidden",i===dom?"false":"true");
+        if("inert" in partEls[i]) partEls[i].inert=i!==dom;
+      }
       partIntro.dataset.part=String(dom+1);
     }
-    // Sisi tetap per bab selama bab tampil. Sisi hanya berubah
-    // di batas 90/270 derajat = tengah jeda bersih (semua teks
-    // opacity 0), jadi perpindahan tidak pernah terlihat dan
-    // tidak ada fade dip di tengah bab 3/6 lagi.
-    const shift=partSideForDeg(deg); // 0=kiri,1=kanan
-    partIntro.style.setProperty("--part-shift",String(shift));
-    partIntro.style.setProperty("--part-fade","1");
-    if(shift===1&&!partSideRight){ partSideRight=true;
-      partIntro.classList.add("is-right"); }
-    else if(shift===0&&partSideRight){ partSideRight=false;
-      partIntro.classList.remove("is-right"); }
+    const shift=partSideForDeg(deg);
+    if(shift!==updateParts._shift){
+      updateParts._shift=shift;
+      partIntro.style.setProperty("--part-shift",String(shift));
+      partIntro.style.setProperty("--part-fade","1");
+      partSideRight=shift===1;
+      partIntro.classList.toggle("is-right",partSideRight);
+    }
   }
   function goPart(i){
     const dest=clampOrbitTarget(i/PART_COUNT); // linear, tanpa wrap-around
@@ -1914,7 +1962,7 @@ function initRoomStage(){
     if(reduced){ current=target=dest; updateParts(current); if(glReady) draw(); return; }
     target=dest; requestTick();
   }
-  window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:partWeights,
+  window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:(deg)=>[...partWeights(deg,new Float32Array(PART_COUNT))],
     weight:partWeight,revealProgress,magneticSettleTarget,
     settle:{idleMs:450,radiusDeg:24,maxDegPerSec:0.0278*360},
     textTiming:{enterDeg:[-28,-18],holdDeg:[-18,18],exitDeg:[18,28],
@@ -2022,21 +2070,32 @@ function initRoomStage(){
       uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h,
       widthFrac:LOGO.widthFrac,centerY:LOGO.y,bottom:LOGO.bottom,
       groundY:LOGO_GROUND_Y,airGap:LOGO.gap,floating:true};
+    gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,pt.pos,gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.col,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.dot,gl.STATIC_DRAW);
   }
 
-  function resize(){
-    fitLogo(); // ukuran logo mengikuti rasio layar saat resize/rotasi
-    if(pt && reduced){ // statis tetap mengikuti ukuran/posisi golden
+  function resize(force){
+    // Ukuran hanya dibaca ulang saat benar berubah (resize/rotasi/
+    // skala adaptif): getBoundingClientRect tiap frame memaksa
+    // layout browser di tengah animasi.
+    if(!force && !sizeDirty &&
+       cachedStageW===innerWidth && cachedStageH===innerHeight &&
+       cachedDpr===(devicePixelRatio||1)) return;
+    sizeDirty=false;
+    fitLogo();
+    if(pt && reduced){
       for(let i=0;i<pt.n;i++){ const j=i*3;
         pt.pos[j]=LOGO.x+pt.local[j]*LOGO.scale;
         pt.pos[j+1]=LOGO.y+pt.local[j+1]*LOGO.scale;
         pt.pos[j+2]=LOGO.z+pt.local[j+2]*LOGO.scale; }
     }
-    const r=stage.querySelector(".hero-sticky").getBoundingClientRect();
+    const r=stickyEl.getBoundingClientRect();
+    cachedStageW=innerWidth; cachedStageH=innerHeight;
+    cachedDpr=devicePixelRatio||1;
     const dpr=Math.min(phoneLike()?1.25:1.5,devicePixelRatio||1)*renderScale;
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
@@ -2142,98 +2201,96 @@ function initRoomStage(){
   function draw(){
     resize();
     const asp=canvas.width/canvas.height;
-    const ang=current*Math.PI*2; // 0 depan, .25 samping, .5 belakang, .75 samping, 1 depan
-    // Take profesional: radius/tinggi/FOV/komposisi dari shotAt()
-    // (dolly push-in depan, crane naik, pull-out reveal belakang).
+    const ang=current*Math.PI*2;
     const shot=shotAt(current);
     const camFov=shot.fov;
     camPos[0]=LOGO.x+Math.sin(ang)*shot.radius;
     camPos[2]=LOGO.z+Math.cos(ang)*shot.radius;
     camPos[1]=shot.height;
-    // Rule of thirds: titik pandang digeser berlawanan posisi logo
-    // yang diinginkan di layar, diskalakan jarak + FOV + aspek agar
-    // pergeseran NDC-nya sama di desktop dan HP. Basis awal dari
-    // pusat logo, lalu basis final dari titik pandang hasil offset.
-    const baseLook=[LOGO.x,LOGO.y,LOGO.z];
-    let fwd=[baseLook[0]-camPos[0],baseLook[1]-camPos[1],baseLook[2]-camPos[2]];
-    const dist=Math.hypot(...fwd); fwd=fwd.map(v=>v/dist);
-    let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1;
-    right=right.map(v=>v/rl);
-    let up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2],
-            right[0]*fwd[1]-right[1]*fwd[0]];
+    // Basis kamera dihitung ke array yang sama tiap frame
+    // (camRight/camUp/camFwd), tanpa array/map/closure baru.
+    let fx=LOGO.x-camPos[0], fy=LOGO.y-camPos[1], fz=LOGO.z-camPos[2];
+    const dist=Math.hypot(fx,fy,fz); fx/=dist; fy/=dist; fz/=dist;
+    let rx=-fz, ry=0, rz=fx; const rl=Math.hypot(rx,ry,rz)||1;
+    rx/=rl; ry/=rl; rz/=rl;
+    let ux=ry*fz-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy-ry*fx;
     const tanF=Math.tan(camFov/2);
     const offX=-shot.logoX*tanF*asp*dist, offY=-shot.logoY*tanF*dist;
-    const lookAt=[0,1,2].map(i=>baseLook[i]+right[i]*offX+up[i]*offY);
-    fwd=[lookAt[0]-camPos[0],lookAt[1]-camPos[1],lookAt[2]-camPos[2]];
-    const fl=Math.hypot(...fwd); fwd=fwd.map(v=>v/fl);
-    right=[-fwd[2],0,fwd[0]]; const rl2=Math.hypot(...right)||1;
-    right=right.map(v=>v/rl2);
-    up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2],
-        right[0]*fwd[1]-right[1]*fwd[0]];
-    // Banking mengikuti kecepatan sudut aktual (diperbarui di tick),
-    // maks ~1,5 derajat, kembali level saat kamera berhenti.
+    const lookX=LOGO.x+rx*offX+ux*offY,
+          lookY=LOGO.y+ry*offX+uy*offY,
+          lookZ=LOGO.z+rz*offX+uz*offY;
+    fx=lookX-camPos[0]; fy=lookY-camPos[1]; fz=lookZ-camPos[2];
+    const fl=Math.hypot(fx,fy,fz); fx/=fl; fy/=fl; fz/=fl;
+    rx=-fz; ry=0; rz=fx; const rl2=Math.hypot(rx,ry,rz)||1;
+    rx/=rl2; ry/=rl2; rz/=rl2;
+    ux=ry*fz-rz*fy; uy=rz*fx-rx*fz; uz=rx*fy-ry*fx;
     const roll=reduced?0:bank;
     const cr=Math.cos(roll), sr=Math.sin(roll);
-    const rightR=right.map((v,i)=>v*cr+up[i]*sr);
-    const upR=up.map((v,i)=>v*cr-right[i]*sr);
-    const mvp=M.mul(M.persp(camFov,asp,0.08,60), M.look(camPos,lookAt,upR));
+    camRight[0]=rx*cr+ux*sr; camRight[1]=ry*cr+uy*sr; camRight[2]=rz*cr+uz*sr;
+    camUp[0]=ux*cr-rx*sr; camUp[1]=uy*cr-ry*sr; camUp[2]=uz*cr-rz*sr;
+    camFwd[0]=fx; camFwd[1]=fy; camFwd[2]=fz;
+    const lookAt=draw._lookAt||(draw._lookAt=[0,0,0]);
+    lookAt[0]=lookX; lookAt[1]=lookY; lookAt[2]=lookZ;
+    const mvp=M.mul(mvpScratch,
+      M.persp(perspScratch,camFov,asp,0.08,60),
+      M.look(lookScratch,camPos,lookAt,camUp));
+    camMvp=mvp;
     const nowS=reduced?0:performance.now()/1000;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.clearColor(0.004,0.035,0.024,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    // latar tempat asimetris: danau/bukit/pohon per sektor dunia
     gl.useProgram(bgProg);
-    const U=n=>gl.getUniformLocation(bgProg,n);
-    gl.uniform3fv(U("uCam"),camPos);
-    gl.uniform3fv(U("uFwd"),fwd);
-    gl.uniform3fv(U("uRight"),rightR);
-    gl.uniform3fv(U("uUp"),upR);
-    gl.uniform1f(U("uTan"),tanF);
-    gl.uniform1f(U("uAsp"),asp);
-    gl.uniform1f(U("uTime"),nowS);
-    // Bayangan tanah berdenyut mengikuti float: logo naik ->
-    // bayangan mengecil/memudar; logo turun -> membesar/menguat.
+    const B=GL_LOC.bg;
+    gl.uniform3fv(B.uCam,camPos);
+    gl.uniform3fv(B.uFwd,camFwd);
+    gl.uniform3fv(B.uRight,camRight);
+    gl.uniform3fv(B.uUp,camUp);
+    gl.uniform1f(B.uTan,tanF);
+    gl.uniform1f(B.uAsp,asp);
+    gl.uniform1f(B.uTime,nowS);
     const floatPulse=0.5+0.5*logoFloatPhase(nowS);
-    gl.uniform3f(U("uLogoShadow"),
+    gl.uniform3f(B.uLogoShadow,
       0.42-0.16*floatPulse,
       LOGO.w*(0.50-0.07*floatPulse),
       LOGO.w*(0.24-0.035*floatPulse));
-    // bebek hanya berenang bolak-balik di danau utara-barat
-    // (azimuth th: 0 utara, -90 barat), tidak mengelilingi logo
-    const ducks=new Float32Array(12);
-    const duckCfg=[{r:6.2,c:-0.90,amp:0.55,sp:0.050,ph:0.0},
-                   {r:7.4,c:-1.70,amp:0.40,sp:0.040,ph:2.1},
-                   {r:5.4,c:-0.25,amp:0.45,sp:0.062,ph:4.2}];
+    const ducks=ducksScratch; ducks.fill(0);
     const project=(x,y,z)=>{
-      const cx=mvp[0]*x+mvp[4]*y+mvp[8]*z+mvp[12];
-      const cy=mvp[1]*x+mvp[5]*y+mvp[9]*z+mvp[13];
       const cw=mvp[3]*x+mvp[7]*y+mvp[11]*z+mvp[15];
-      return cw>0.1 ? [cx/cw,cy/cw,cw] : null; };
-    camRight=rightR; camUp=upR; camFwd=fwd; camMvp=mvp;
+      if(cw<=0.1) return null;
+      projScratch[0]=(mvp[0]*x+mvp[4]*y+mvp[8]*z+mvp[12])/cw;
+      projScratch[1]=(mvp[1]*x+mvp[5]*y+mvp[9]*z+mvp[13])/cw;
+      projScratch[2]=cw;
+      return projScratch; };
     const lc=project(LOGO.x,LOGO.y,LOGO.z);
     if(lc){
-      const ex=project(LOGO.x+rightR[0]*LOGO.w/2,LOGO.y+rightR[1]*LOGO.w/2,
-                       LOGO.z+rightR[2]*LOGO.w/2);
-      const ey=project(LOGO.x+upR[0]*LOGO.h/2,LOGO.y+upR[1]*LOGO.h/2,
-                       LOGO.z+upR[2]*LOGO.h/2);
-      logoScreen={x:(lc[0]*0.5+0.5)*innerWidth,y:(0.5-lc[1]*0.5)*innerHeight,
-        rx:ex?Math.max(24,Math.abs(ex[0]-lc[0])*0.5*innerWidth):90,
-        ry:ey?Math.max(24,Math.abs(ey[1]-lc[1])*0.5*innerHeight):90};
+      const lcx=lc[0], lcy=lc[1];
+      const ex=project(LOGO.x+camRight[0]*LOGO.w/2,LOGO.y+camRight[1]*LOGO.w/2,
+                       LOGO.z+camRight[2]*LOGO.w/2);
+      const exx=ex?ex[0]:null;
+      const ey=project(LOGO.x+camUp[0]*LOGO.h/2,LOGO.y+camUp[1]*LOGO.h/2,
+                       LOGO.z+camUp[2]*LOGO.h/2);
+      if(!logoScreen) logoScreen={x:0,y:0,rx:90,ry:90};
+      logoScreen.x=(lcx*0.5+0.5)*innerWidth;
+      logoScreen.y=(0.5-lcy*0.5)*innerHeight;
+      logoScreen.rx=exx!==null?Math.max(24,Math.abs(exx-lcx)*0.5*innerWidth):90;
+      logoScreen.ry=ey?Math.max(24,Math.abs(ey[1]-lcy)*0.5*innerHeight):90;
     }
-    duckCfg.forEach((d,i)=>{
+    for(let i=0;i<3;i++){
+      const d=duckCfg[i];
       const a=d.c+Math.sin(nowS*d.sp+d.ph)*d.amp;
       const swim=Math.cos(nowS*d.sp+d.ph)>=0?1:-1;
       const x=Math.sin(a)*d.r, z=-Math.cos(a)*d.r;
       const y=-0.85+0.10+Math.sin(nowS*0.9+i*2.1)*0.015;
-      const p=project(x,y,z); if(!p) return;
+      const pp=project(x,y,z); if(!pp) continue;
+      const px=pp[0], py=pp[1];
       const a2=a+0.05*swim;
       const ahead=project(Math.sin(a2)*d.r,y,-Math.cos(a2)*d.r);
-      const dir=ahead&&ahead[0]<p[0] ? -1 : 1;
-      const dist=Math.hypot(x-camPos[0],z-camPos[2]);
-      const scale=Math.min(0.115,0.34/(dist*tanF));
-      ducks.set([p[0],p[1],scale,dir],i*4);
-    });
-    gl.uniform4fv(U("uDucks"),ducks);
-    const bPos=gl.getAttribLocation(bgProg,"aPos");
+      const dir=ahead&&ahead[0]<px ? -1 : 1;
+      const ddist=Math.hypot(x-camPos[0],z-camPos[2]);
+      const scale=Math.min(0.115,0.34/(ddist*tanF));
+      ducks[i*4]=px; ducks[i*4+1]=py; ducks[i*4+2]=scale; ducks[i*4+3]=dir;
+    }
+    gl.uniform4fv(B.uDucks,ducks);
+    const bPos=B.aPos;
     gl.enableVertexAttribArray(bPos);
     gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
     gl.vertexAttribPointer(bPos,2,gl.FLOAT,false,0,0);
@@ -2245,11 +2302,10 @@ function initRoomStage(){
     // reeds foreground benar di depan logo (kedalaman orbit).
     if(grass){
       gl.useProgram(grassProg);
-      gl.uniformMatrix4fv(gl.getUniformLocation(grassProg,"uMVP"),false,mvp);
-      gl.uniform1f(gl.getUniformLocation(grassProg,"uTime"),nowS);
-      const gPos=gl.getAttribLocation(grassProg,"aPos");
-      const gData=gl.getAttribLocation(grassProg,"aData");
-      const gEdge=gl.getAttribLocation(grassProg,"aEdge");
+      const G=GL_LOC.grass;
+      gl.uniformMatrix4fv(G.uMVP,false,mvp);
+      gl.uniform1f(G.uTime,nowS);
+      const gPos=G.aPos, gData=G.aData, gEdge=G.aEdge;
       gl.enableVertexAttribArray(gPos); gl.enableVertexAttribArray(gData);
       gl.enableVertexAttribArray(gEdge);
       gl.bindBuffer(gl.ARRAY_BUFFER,grass.posBuf);
@@ -2267,19 +2323,21 @@ function initRoomStage(){
     }
     if(pt){
       gl.useProgram(ptProg);
-      gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
+      const P=GL_LOC.pt;
+      gl.uniformMatrix4fv(P.uMVP,false,mvp);
       // titik ikut mengecil sebanding logo agar massa tetap padat
       // tetapi tidak menggumpal pada glyph yang lebih ramping
-      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),
+      gl.uniform1f(P.uSize,
                    0.0098*Math.pow(LOGO.scale,0.65));
-      gl.uniform1f(gl.getUniformLocation(ptProg,"uCamDist"),dist);
-      gl.uniform1f(gl.getUniformLocation(ptProg,"uH"),canvas.height);
-      const pPos=gl.getAttribLocation(ptProg,"aPos"), pCol=gl.getAttribLocation(ptProg,"aCol");
-      const pDot=gl.getAttribLocation(ptProg,"aDot");
+      gl.uniform1f(P.uCamDist,dist);
+      gl.uniform1f(P.uH,canvas.height);
+      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot;
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
       gl.enableVertexAttribArray(pDot);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
-      gl.bufferData(gl.ARRAY_BUFFER,pt.pos,gl.DYNAMIC_DRAW);
+      // bufferSubData: alokasi GPU sekali di buildParticles,
+      // per frame hanya isi yang diperbarui
+      gl.bufferSubData(gl.ARRAY_BUFFER,0,pt.pos);
       gl.vertexAttribPointer(pPos,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
       gl.vertexAttribPointer(pCol,3,gl.FLOAT,false,0,0);
@@ -2301,8 +2359,11 @@ function initRoomStage(){
     }
   }
 
+  let lastStageP=null;
   function applyStage(p){
     roomProgressValue=p;
+    if(lastStageP!==null && Math.abs(p-lastStageP)<0.00005) return;
+    lastStageP=p;
     stage.style.setProperty("--room-progress",p.toFixed(4));
     stage.classList.toggle("room-entered",p>.3);
     stage.classList.toggle("room-deep",p>.72);
@@ -2379,14 +2440,25 @@ function initRoomStage(){
     if(destroyed||!visible||document.hidden||!glReady) return;
     const rawDt=(now-last)/1000;
     const dt=Math.min(.05,Math.max(.001,rawDt)); last=now;
-    if(phoneLike() && rawDt>0 && rawDt<0.25){
-      frameEma=frameEma*0.94+(rawDt*1000)*0.06;
-      if(++frameCount>=90){
+    // Kualitas adaptif semua perangkat, default MAKSIMAL persis
+    // seperti sebelumnya (renderScale=1). Skala hanya turun bila
+    // frame terbukti berat berkelanjutan (EMA >24ms, ~<42fps,
+    // dievaluasi tiap 120 frame sesudah masa pemanasan), dan naik
+    // lagi bertahap bila frame kembali ringan (EMA <18,5ms).
+    // Partikel/rumput tidak pernah dikurangi; yang menyesuaikan
+    // hanya resolusi render, itu pun sementara saat terbukti berat.
+    if(rawDt>0.004 && rawDt<0.10 && now>adaptiveWarmUntil){
+      frameEma=frameEma*0.95+(rawDt*1000)*0.05;
+      if(++frameCount>=120){
         frameCount=0;
-        if(frameEma>26 && renderScale>0.72){
-          renderScale=Math.max(0.72,renderScale-0.14); resize();
-        }else if(frameEma<12.5 && renderScale<1){
-          renderScale=Math.min(1,renderScale+0.10); resize();
+        if(frameEma>24 && renderScale>0.72){
+          renderScale=Math.max(0.72,renderScale-0.14);
+          sizeDirty=true; resize(true);
+          adaptiveWarmUntil=now+1500; // beri waktu menilai skala baru
+        }else if(frameEma<18.5 && renderScale<1){
+          renderScale=Math.min(1,renderScale+0.10);
+          sizeDirty=true; resize(true);
+          adaptiveWarmUntil=now+1500;
         }
       }
     }
@@ -2447,6 +2519,18 @@ function initRoomStage(){
     await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src="logo-dpt.webp"; });
     loadState.done=70;
     buildParticles(img);
+    loadState.done=85;
+    // Pemanasan shader saat loading: gambar beberapa frame nyata
+    // (lanskap+rumput+partikel) di balik loader agar kompilasi
+    // shader, unggah buffer, dan frame pertama yang mahal sudah
+    // lewat sebelum tombol Masuk muncul. Kualitas sama persis.
+    current=0; target=0;
+    stepParticles(performance.now(),1/60);
+    draw();
+    await new Promise(r=>requestAnimationFrame(r));
+    stepParticles(performance.now(),1/60);
+    draw();
+    if(gl.finish) gl.finish();
     loadState.done=100;
   }
 
@@ -2459,15 +2543,21 @@ function initRoomStage(){
     if(reduced) return; // statis: satu frame depan, tanpa orbit scroll
     const io=new IntersectionObserver(en=>{ visible=en[0].isIntersecting; requestTick(); },{threshold:0});
     io.observe(stage);
-    addEventListener("resize",requestTick);
+    const onResize=()=>{ sizeDirty=true; requestTick(); };
+    addEventListener("resize",onResize);
+    if(window.visualViewport) visualViewport.addEventListener("resize",onResize);
     document.addEventListener("visibilitychange",requestTick);
     roomGLCleanup=()=>{
       destroyed=true; io.disconnect();
       if(raf) cancelAnimationFrame(raf);
-      removeEventListener("resize",requestTick);
+      removeEventListener("resize",onResize);
+      if(window.visualViewport) visualViewport.removeEventListener("resize",onResize);
       document.removeEventListener("visibilitychange",requestTick);
       roomProgressValue=0;
     };
+    window.__dptPerf={get renderScale(){return renderScale;},
+      get frameEmaMs(){return frameEma;},defaultScale:1,minScale:0.72,
+      adaptive:"turun hanya bila EMA frame >24ms berkelanjutan, naik lagi <18,5ms"};
     requestTick();
   }).catch(()=>{ loadState.done=100; fallback(); });
 

@@ -1955,3 +1955,11 @@ body.route-home .site-header:not(.scrolled) .btn-header::before,
 @media(max-width:820px) and (orientation:portrait){
   .room-stage .particle-fallback{left:61.8%;top:38.2%;width:45.5vw}
 }
+
+/* Performa tanpa mengubah tampilan: isolasi layout/paint area
+   yang tidak memengaruhi luar, agar perubahan panel/teks bab
+   tidak memaksa browser menghitung ulang seluruh halaman. */
+.room-render{contain:strict}
+.scene-intro{contain:layout style}
+.panel{contain:layout style}
+.chat-panel{contain:layout style}
