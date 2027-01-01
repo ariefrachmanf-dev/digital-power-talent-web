@@ -1424,8 +1424,6 @@ function initRoomStage(){
   const PART_COUNT=6, PART_DEG=360/PART_COUNT;
   const partIntro=document.getElementById("sceneIntro");
   const partEls=partIntro?[...partIntro.querySelectorAll(".scene-part")]:[];
-  const partNav=document.getElementById("scenePartNav");
-  const partBtns=partNav?[...partNav.querySelectorAll("[data-gopart]")]:[];
   const smooth01=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
     return t*t*(3-2*t); };
   // Quintic (smootherstep): turunan nol di kedua ujung, rasa
@@ -1438,7 +1436,7 @@ function initRoomStage(){
      part 6 (300 derajat). Sesudah part 6 mentok, tidak wrap balik
      ke part 1 karena di ujung itu nanti ada scene transisi singkat
      ke dashboard berikutnya. Semua input (roda/seret/panah/
-     indikator) di-clamp ke rentang ini; mundur menyusuri part
+     panah) di-clamp ke rentang ini; mundur menyusuri part
      sebelumnya tetap bebas. */
   const ORBIT_MIN=0, ORBIT_MAX=(PART_COUNT-1)/PART_COUNT; // 0 .. 5/6 putaran
   const clampOrbitTarget=t=>Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,t));
@@ -1466,15 +1464,14 @@ function initRoomStage(){
     }
     return atEnd;
   }
-  /* Bobot kontainer part sengaja lebar dan nyaris penuh selama
-     transisi (pola editorial referensi): yang mengatur timbul/
-     hilang adalah reveal per elemen di bawah, bukan crossfade
-     kontainer. Dengan begitu di batas part tidak ada momen
-     kosong/ghost: bab keluar naik memudar di atas, bab masuk
-     timbul dari bawah lewat mask, keduanya terpisah vertikal. */
+  /* Bobot kontainer part = amplop visibilitas sequential:
+     penuh hanya selama bab ini satu-satunya yang tampil
+     (-28..+28 derajat dari pusat), nol di luar itu. Bab lama
+     sudah opacity 0 sebelum bab baru mulai timbul, dengan
+     jeda bersih 4 derajat di batas part; tidak ada dua bab
+     terlihat bersamaan di sudut mana pun. */
   function partWeight(off){
-    const d=Math.abs(off);
-    return off<0 ? 1-smoother01(36,48,d) : 1-smoother01(36,46,d);
+    return smoother01(-28.5,-28,off)*(1-smoother01(28,28.5,off));
   }
   function partWeights(deg){
     const w=[];
@@ -1484,21 +1481,19 @@ function initRoomStage(){
     }
     return w;
   }
-  /* Reveal per elemen di-scrub sudut kamera, pola teks editorial
-     referensi (diambil rasanya, bukan aset/kode/layout): masuk
-     perlahan per baris/kata lewat mask clip + translateY dari
-     bawah + opacity + blur sangat halus + tracking mengendur,
-     stagger panjang kicker -> judul per baris -> isi/list -> CTA,
-     hold lama penuh -16..+18 derajat di sekitar pusat part, lalu
-     keluar naik memudar blur urutan terbalik sebelum bab berikut
-     penuh. Semua fungsi murni dari sudut: putar balik = animasi
-     mundur persis, tanpa lompatan. Di batas part (30 derajat)
-     judul bab masuk ~0,82 di bawah dan judul bab keluar ~0,68
-     di atas, jadi tidak pernah ada momen teks kosong. */
+  /* Reveal per elemen di-scrub sudut kamera, sequential
+     tanpa tumpukan: hold penuh -16..+16 derajat di sekitar
+     pusat part. Keluar urutan terbalik (CTA duluan) mulai
+     +16 dan tuntas opacity 0 di +28; jeda bersih 4 derajat
+     (28..32 relatif bab lama); bab baru baru timbul per
+     baris mulai -28 dari pusatnya dan penuh di -16. Jadi di
+     batas part (30 derajat) tidak ada kicker/judul/list dua
+     bab terlihat bersamaan, dan reverse berjalan persis
+     sebaliknya karena semua fungsi murni dari sudut. */
   function revealState(off,i,count){
     const f=count>1?i/(count-1):0;
-    const enter=smoother01(-44+f*10,-26+f*10,off);
-    const exit=1-smoother01(18+(1-f)*8,32+(1-f)*8,off);
+    const enter=smoother01(-28+f*5,-21+f*5,off);
+    const exit=1-smoother01(16+(1-f)*5,23+(1-f)*5,off);
     return {enter,exit,p:Math.min(enter,exit)};
   }
   function revealProgress(off,i,count){ return revealState(off,i,count).p; }
@@ -1533,8 +1528,7 @@ function initRoomStage(){
     const deg=(((phase%1)+1)%1)*360;
     updateSceneEnd(phase);
     const w=partWeights(deg);
-    // Dominan = pusat part terdekat (bobot kontainer kini lebar,
-    // jadi tidak dipakai menentukan bab aktif/indikator/CTA).
+    // Dominan = pusat part terdekat, untuk bab aktif/CTA.
     const dom=Math.max(0,Math.min(PART_COUNT-1,Math.round(deg/PART_DEG)));
     partEls.forEach((el,i)=>{
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
@@ -1543,7 +1537,7 @@ function initRoomStage(){
       el.style.transform=`scale(${(0.996+0.004*w[i]).toFixed(4)})`;
       el.style.visibility=visible?"visible":"hidden";
       el.classList.toggle("is-active",i===dom&&w[i]>0.6);
-      // Hanya part terlihat (maks dua) yang dianimasikan per frame.
+      // Hanya part yang sedang tampil yang dianimasikan per frame.
       if(visible||partWasVisible[i]){
         const items=partReveal[i], n=items.length;
         items.forEach((item,j)=>{
@@ -1572,21 +1566,8 @@ function initRoomStage(){
       partDominant=dom;
       partEls.forEach((el,i)=>{ el.setAttribute("aria-hidden",i===dom?"false":"true");
         if("inert" in el) el.inert=i!==dom; });
-      partBtns.forEach((b,i)=>{
-        b.classList.toggle("active",i===dom);
-        if(i===dom) b.setAttribute("aria-current","true");
-        else b.removeAttribute("aria-current");
-      });
       partIntro.dataset.part=String(dom+1);
     }
-    partBtns.forEach((b,i)=>{
-      let off=deg-i*PART_DEG; off=((off+540)%360)-180;
-      b.style.setProperty("--part-w",w[i].toFixed(3));
-      // progress perjalanan di dalam part ini: 0 di batas masuk,
-      // 0,5 di pusat, 1 di batas keluar
-      b.style.setProperty("--part-progress",
-        Math.max(0,Math.min(1,(off+30)/60)).toFixed(3));
-    });
     // Sisi teks berlawanan logo. Saat logo melewati tengah
     // (104/284 derajat) teks memudar di tempat, berpindah sisi
     // saat hampir tak terlihat, lalu muncul lagi di seberang:
@@ -1608,12 +1589,12 @@ function initRoomStage(){
     if(reduced){ current=target=dest; updateParts(current); if(glReady) draw(); return; }
     target=dest; requestTick();
   }
-  partBtns.forEach(b=>b.addEventListener("click",()=>goPart(+b.dataset.gopart)));
   window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:partWeights,
     weight:partWeight,revealProgress,magneticSettleTarget,
     settle:{idleMs:750,radiusDeg:15,maxDegPerSec:0.014*360},
-    textTiming:{enterDeg:[-44,-16],holdDeg:[-16,18],exitDeg:[18,40],
-      pattern:"mask-rise+opacity+soft-blur+tracking-relax, scrubbed, exact-reverse"},
+    textTiming:{enterDeg:[-28,-16],holdDeg:[-16,16],exitDeg:[16,28],
+      cleanGapDeg:4,sequential:true,overlap:false,
+      pattern:"exit-complete, clean gap, enter per line; scrubbed, exact-reverse"},
     ranges:[[0,30],[30,90],[90,150],[150,210],[210,270],[270,300]],
     bounds:{min:ORBIT_MIN,max:ORBIT_MAX,minDeg:0,maxDeg:300,linear:true,wrap:false},
     clampOrbitTarget,onSceneEnd,

@@ -863,7 +863,7 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 .room-render{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;
   opacity:calc((var(--room-progress) - .04) * 3.2)}
 .room-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.room-vignette{position:absolute;inset:0;background:radial-gradient(ellipse 90% 80% at 50% 46%,transparent 55%,rgba(1,10,6,.55) 100%)}
+.room-vignette{position:absolute;inset:0;background:none;pointer-events:none}
 .room-stage .hero-scene{opacity:calc(1 - var(--room-progress) * 2.6)}
 .room-stage .hero-glyph{position:absolute;inset:0;width:100%;height:100%;z-index:3;opacity:1;transform:none;pointer-events:none}
 .room-stage .hero-copy{opacity:calc(1 - var(--room-progress) * 3.4)}
@@ -886,7 +886,7 @@ body.route-home .site-header:not(.scrolled) .btn-header:hover{background:#18a85f
 /* model3d2: frame full-bleed tanpa panel hitam kanan, sharpening ringan */
 .room-render{inset:0;width:100%;height:100%}
 .room-frame{width:100%;height:100%;object-fit:cover;object-position:center}
-.room-vignette{background:linear-gradient(90deg,rgba(1,10,6,.20),transparent 22%,transparent 78%,rgba(1,10,6,.12)),radial-gradient(ellipse 95% 85% at 50% 46%,transparent 62%,rgba(1,10,6,.42) 100%)}
+.room-vignette{position:absolute;inset:0;background:none;pointer-events:none}
 .room-stage .hero-glyph{inset:0;width:100%;height:100%}
 .room-stage .hero-particle-wrap{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0}
 .room-stage .hero-particle-logo{position:absolute;inset:0;width:100%;height:100%}
@@ -992,9 +992,6 @@ body.entered main{animation:roomEnterJernih .95s var(--ease) both}
 /* ===== ruangbersih: kontras teks ruangan di atas meja terang ===== */
 /* Gradient gelap lokal lembut di belakang teks (tanpa kotak/tepi keras),
    mengikuti sudut kiri-bawah tempat teks berada di semua sudut orbit. */
-.room-copy::before{content:"";position:absolute;z-index:-1;pointer-events:none;
-  left:-46vw;bottom:-16vh;width:92vw;height:62vh;
-  background:radial-gradient(ellipse 58% 62% at 34% 78%,rgba(1,12,7,.72),rgba(1,12,7,.42) 46%,transparent 72%)}
 .room-copy p{color:#dcffec;text-shadow:0 1px 3px rgba(0,0,0,.85),0 2px 16px rgba(0,0,0,.65)}
 .room-copy h2{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85),0 3px 20px rgba(0,0,0,.65)}
 
@@ -1014,7 +1011,6 @@ body.entered main{animation:roomEnterJernih .95s var(--ease) both}
 .room-stage.landscape-fallback .room-render{background:
   radial-gradient(ellipse 70% 34% at 50% 58%,rgba(46,204,140,.35),transparent 70%),
   linear-gradient(180deg,#02120c 0%,#06382a 44%,#0d5c43 57%,#04231a 59%,#021a12 100%)}
-.room-copy::before{background:radial-gradient(ellipse 58% 62% at 34% 78%,rgba(1,12,7,.55),rgba(1,12,7,.28) 46%,transparent 72%)}
 
 /* ===== satulayar: keseluruhan web satu layar, tanpa scroll halaman ===== */
 html,body{height:100dvh;overflow:hidden}
@@ -1517,38 +1513,35 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 body.entered .scene-intro{opacity:1}
 body.panel-open .scene-intro{opacity:0;pointer-events:none}
 body.panel-open .scene-intro-btn{pointer-events:none}
-.scene-intro::before{content:"";position:absolute;z-index:-1;pointer-events:none;
-  inset:-12% 0 -12% -8%;
-  background:radial-gradient(ellipse 62% 58% at 38% 50%,rgba(1,14,8,.58),rgba(1,14,8,.30) 52%,transparent 76%)}
 .scene-intro-kicker{margin:0 0 14px;font-size:12px;font-weight:700;
   letter-spacing:.22em;text-transform:uppercase;color:#54e39a;
-  text-shadow:0 1px 12px rgba(0,0,0,.7)}
+  text-shadow:0 1px 8px rgba(0,0,0,.32)}
 .scene-intro h1{margin:0;
   /* skala golden: 16 x 1,618 = 26, x 1,618 = 42 */
   font-size:clamp(26px,2.92vw,42px);line-height:1.14;
   letter-spacing:-.02em;font-weight:700;max-width:100%;
   /* batalkan nowrap warisan .hero-night h1 agar judul membungkus di zona teks */
   white-space:normal;text-wrap:balance;overflow-wrap:break-word;
-  text-shadow:0 2px 24px rgba(0,0,0,.65)}
+  text-shadow:0 1px 12px rgba(0,0,0,.36)}
 .scene-intro-lead{margin:16px 0 0;font-size:clamp(14px,1.05vw,16.5px);
   line-height:1.62;color:rgba(240,252,244,.94);max-width:44ch;
-  text-shadow:0 1px 14px rgba(0,0,0,.7)}
+  text-shadow:0 1px 9px rgba(0,0,0,.32)}
 .scene-intro-services{list-style:none;margin:22px 0 0;padding:0;
   display:grid;gap:9px;font-size:14.5px;font-weight:600;
-  text-shadow:0 1px 12px rgba(0,0,0,.7)}
+  text-shadow:0 1px 8px rgba(0,0,0,.32)}
 .scene-intro-services li{display:flex;align-items:baseline;gap:12px}
 .scene-intro-services span{font-size:11px;font-weight:700;letter-spacing:.14em;
   color:#ff7a72}
 .scene-intro-stats{margin:22px 0 0;font-size:13.5px;
   color:rgba(240,252,244,.92);display:flex;align-items:center;gap:9px;
-  flex-wrap:wrap;text-shadow:0 1px 12px rgba(0,0,0,.7)}
+  flex-wrap:wrap;text-shadow:0 1px 8px rgba(0,0,0,.32)}
 .scene-intro-stats strong{font-size:21px;color:#fff}
 .scene-intro-stats i{width:26px;height:1px;flex:none;
   background:linear-gradient(90deg,#54e39a,#ff5a52)}
 .scene-intro-cta{margin:24px 0 0;display:flex;gap:12px;flex-wrap:wrap}
 .scene-intro-btn{pointer-events:auto;min-height:48px;padding:13px 24px;
   display:inline-flex;align-items:center;justify-content:center}
-.scene-intro-btn-ghost{background:rgba(2,20,13,.28);color:#fff;
+.scene-intro-btn-ghost{background:transparent;color:#fff;
   border:1px solid rgba(255,255,255,.55);backdrop-filter:none}
 .scene-intro-btn-ghost:hover{border-color:#54e39a;color:#b9f4d2}
 @media(max-width:1100px) and (min-width:821px){
@@ -1559,9 +1552,7 @@ body.panel-open .scene-intro-btn{pointer-events:none}
 @media(max-width:820px){
   .scene-intro{left:18px;right:92px;top:auto;transform:none;width:auto;
     bottom:calc(18px + env(safe-area-inset-bottom,0px))}
-  .scene-intro::before{inset:-16% 0 -10% -8%;
-    background:radial-gradient(ellipse 72% 64% at 34% 62%,rgba(1,14,8,.66),rgba(1,14,8,.34) 55%,transparent 78%)}
-  .scene-intro-kicker{font-size:10.5px;margin-bottom:8px}
+    .scene-intro-kicker{font-size:10.5px;margin-bottom:8px}
   .scene-intro h1{font-size:clamp(21px,6vw,26px);line-height:1.16;max-width:17ch}
   .scene-intro-lead{display:none}
   .scene-intro-services{margin-top:11px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}
@@ -1605,44 +1596,20 @@ body.panel-open .scene-part .scene-intro-btn{pointer-events:none}
 .scene-intro h2{margin:0;font-size:clamp(26px,2.92vw,42px);line-height:1.14;
   letter-spacing:-.02em;font-weight:700;max-width:100%;
   white-space:normal;text-wrap:balance;overflow-wrap:break-word;
-  text-shadow:0 2px 24px rgba(0,0,0,.65)}
+  text-shadow:0 1px 12px rgba(0,0,0,.36)}
 .scene-intro-services small{display:block;margin-top:2px;font-size:12.5px;
   font-weight:500;line-height:1.5;color:rgba(240,252,244,.82)}
 .scene-intro-unit{font-size:12.5px;font-weight:600;color:rgba(240,252,244,.85)}
 /* sisi kanan: cermin elegan dari sisi kiri */
 .scene-intro.is-right{text-align:right}
-.scene-intro.is-right::before{inset:-12% -8% -12% 0;
-  background:radial-gradient(ellipse 62% 58% at 62% 50%,rgba(1,14,8,.58),rgba(1,14,8,.30) 52%,transparent 76%)}
 .scene-intro.is-right .scene-intro-lead{margin-left:auto}
 .scene-intro.is-right .scene-intro-services li{flex-direction:row-reverse}
 .scene-intro.is-right .scene-intro-stats,
-.scene-intro.is-right .scene-intro-cta{justify-content:flex-end}
-/* indikator part 01-06: garis kecil, aktif memanjang hijau-merah */
-.scene-part-nav{position:absolute;z-index:7;left:50%;
-  bottom:max(20px,env(safe-area-inset-bottom,0px));
-  transform:translateX(-50%);display:flex;gap:2px;
-  opacity:0;pointer-events:none;transition:opacity .6s var(--ease)}
-body.entered .scene-part-nav{opacity:1;pointer-events:auto}
-body.panel-open .scene-part-nav{opacity:0;pointer-events:none}
-.scene-part-nav button{appearance:none;background:none;border:0;cursor:pointer;
-  min-width:44px;min-height:44px;padding:6px 4px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-  color:rgba(255,255,255,.55);font-family:var(--font-head);font-size:10px;
-  font-weight:700;letter-spacing:.18em;
-  text-shadow:0 1px 10px rgba(0,0,0,.7)}
-.scene-part-nav button i{display:block;height:2px;border-radius:2px;
-  width:calc(14px + var(--part-w,0)*22px);
-  background:rgba(255,255,255,.35)}
-.scene-part-nav button.active{color:#fff}
-.scene-part-nav button.active i{
-  background:linear-gradient(90deg,#54e39a,#ff5a52)}
-.scene-part-nav button:focus-visible{outline:2px solid #54e39a;outline-offset:2px;border-radius:8px}
-@media(max-width:1100px) and (min-width:821px){
+.scene-intro.is-right .scene-intro-cta{justify-content:flex-end}@media(max-width:1100px) and (min-width:821px){
   .scene-intro h2{font-size:clamp(24px,3vw,32px)}
 }
 /* HP: teks tetap blok ringkas bawah (zona berlawanan secara vertikal),
-   tidak meluncur ke kanan agar tidak menabrak chat; indikator di
-   bawah header dua baris, di atas headroom logo. */
+   tidak meluncur ke kanan agar tidak menabrak chat. */
 @media(max-width:820px){
   .scene-intro{transform:none}
   body.entered .scene-intro{opacity:1}
@@ -1651,19 +1618,11 @@ body.panel-open .scene-part-nav{opacity:0;pointer-events:none}
   .scene-intro.is-right .scene-intro-stats,
   .scene-intro.is-right .scene-intro-cta{justify-content:flex-start}
   .scene-intro h2{font-size:clamp(21px,6vw,26px);line-height:1.16;max-width:17ch}
-  .scene-intro-services small{display:none}
-  .scene-part-nav{top:calc(var(--mobile-header-h) + 6px);bottom:auto}
-  .scene-part-nav button{min-width:40px;min-height:40px}
-}
+  .scene-intro-services small{display:none}}
 @media(max-height:540px) and (min-width:821px){
   .scene-intro{top:50%}
   .scene-intro h2{font-size:clamp(22px,3vw,30px)}
-  .scene-intro-services small{display:none}
-  .scene-part-nav{bottom:10px}
-}
-@media(prefers-reduced-motion:reduce){
-  .scene-part-nav{transition:none}
-}
+  .scene-intro-services small{display:none}}
 
 /* ===== partsinematik: reveal teks seperti in/out editing video =====
    Progress --rv per elemen di-scrub sudut kamera dari app.js.
@@ -1686,7 +1645,7 @@ body.panel-open .scene-part-nav{opacity:0;pointer-events:none}
 .scene-line{display:block;overflow:hidden;
   padding-bottom:.09em;margin-bottom:-.09em}
 .scene-line-inner{display:block;will-change:transform,opacity,filter;
-  opacity:calc(.04 + .96*var(--rv,1));
+  opacity:var(--rv,1);
   letter-spacing:calc(-.02em + (1 - var(--rv,1))*.035em);
   transform:translate(var(--rv-x,0px),
     calc((1 - var(--rv,1))*112% + var(--rv-y,0px)*var(--rise-scale)*.35))
@@ -1702,20 +1661,9 @@ body.panel-open .scene-part-nav{opacity:0;pointer-events:none}
   filter:blur(calc((1 - var(--rv,1))*2px*var(--blur-scale)))}
 .scene-intro-stats,.scene-intro-services li{
   filter:blur(calc((1 - var(--rv,1))*1.5px*var(--blur-scale)))}
-.scene-intro-stats strong{font-variant-numeric:tabular-nums}
-/* indikator: track tetap, isian = progress perjalanan di dalam part */
-.scene-part-nav button i{position:relative;overflow:hidden;width:36px;
-  background:rgba(255,255,255,.22)}
-.scene-part-nav button i::after{content:"";position:absolute;inset:0;
-  border-radius:2px;background:linear-gradient(90deg,#54e39a,#ff5a52);
-  transform:scaleX(var(--part-progress,0));transform-origin:left center;
-  opacity:calc(.25 + .75*var(--part-w,0))}
-.scene-part-nav button.active i{background:rgba(255,255,255,.30)}
-@media(max-width:820px){
+.scene-intro-stats strong{font-variant-numeric:tabular-nums}@media(max-width:820px){
   .scene-intro{--blur-scale:.4;--rise-scale:.55}
-  .scene-intro-kicker::before{width:24px}
-  .scene-part-nav button i{width:28px}
-}
+  .scene-intro-kicker::before{width:24px}}
 @media(prefers-reduced-motion:reduce){
   .scene-intro-kicker,.scene-line-inner,.scene-intro-lead,.scene-intro-stats,
   .scene-intro-services li,.scene-intro-cta{
@@ -1743,3 +1691,11 @@ body.entered .scene-parts{animation:sceneIntroIn 1.6s cubic-bezier(.16,1,.3,1) b
   .scene-intro-kicker,.scene-line-inner,.scene-intro-lead{
     letter-spacing:inherit}
 }
+
+/* ===== teksbersih: tanpa petakan, transisi sequential =====
+   Tidak ada scrim/patch/kotak/gradasi di belakang teks: tulisan
+   menyatu langsung di atas lanskap, keterbacaan hanya dari
+   text-shadow sangat halus. Bab lama keluar tuntas sampai
+   opacity 0, jeda bersih singkat, baru bab baru timbul;
+   tidak ada dua bab terlihat bersamaan di sudut mana pun. */
+.scene-intro,.scene-part,.scene-parts{background:none;box-shadow:none}
