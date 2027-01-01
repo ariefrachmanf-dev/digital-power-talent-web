@@ -1208,14 +1208,20 @@ function initRoomStage(){
   gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 
+  /* Titik kecil padat seperti glyph Emotion: ukuran/alpha bervariasi
+     per partikel dan per lapis kedalaman, tepi lembut (bukan kotak/
+     kelap-kelip), massa terasa menyatu. */
   const ptProg = program(
-    `attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uMVP; uniform float uSize; uniform float uH;
-     varying vec3 vCol;
-     void main(){ vCol=aCol; vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
-       gl_PointSize=clamp(uSize*uH/max(0.4,-mv.z),1.0,9.0); }`,
-    `precision mediump float; varying vec3 vCol;
-     void main(){ vec2 c=gl_PointCoord-0.5; if(dot(c,c)>0.25) discard;
-       gl_FragColor=vec4(vCol,1.0); }`);
+    `attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aDot;
+     uniform mat4 uMVP; uniform float uSize; uniform float uH;
+     varying vec3 vCol; varying float vAlpha;
+     void main(){ vCol=aCol; vAlpha=aDot.y; vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
+       gl_PointSize=clamp(uSize*aDot.x*uH/max(0.4,-mv.z),1.0,10.0); }`,
+    `precision mediump float; varying vec3 vCol; varying float vAlpha;
+     void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
+       if(d>0.25) discard;
+       float soft=smoothstep(0.25,0.04,d);
+       gl_FragColor=vec4(vCol,vAlpha*soft); }`);
 
   /* Rerumputan = bilah segitiga pada petak-petak tertentu: tanjung
      logo, daratan selatan, dan reeds di beberapa titik tepi air.
@@ -1296,21 +1302,41 @@ function initRoomStage(){
     const bw=x1-x0+1, bh=y1-y0+1;
     const grid = innerWidth<680 ? 3 : 2;
     const layers=[-0.085,-0.0425,0,0.0425,0.085]; // ekstrusi: sisi samping terbaca
-    const home=[], col=[];
+    const home=[], local=[], col=[], dot=[], phase=[];
     const hgt = LOGO.w*bh/bw;
+    // variasi deterministik (hash posisi) agar stabil antar-frame:
+    // ukuran/alpha/phase beda halus per titik, lapis belakang lebih
+    // redup+kecil sehingga massa glyph terasa berdimensi.
+    const hash=(a,b,c)=>{ const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;
+      return s-Math.floor(s); };
     for(let y=y0;y<=y1;y+=grid) for(let x=x0;x<=x1;x+=grid){
       const i=(y*sw+x)*4; if(data[i+3]<=110) continue;
       const red=data[i]>data[i+1]*1.18 && data[i]>data[i+2]*1.1;
-      const lx=LOGO.x+((x-x0)/bw-.5)*LOGO.w, ly=LOGO.y+(.5-(y-y0)/bh)*hgt;
-      for(const lz of layers){ home.push(lx,ly,LOGO.z+lz);
-        if(red) col.push(0.95,0.28,0.24); else col.push(0.16,0.85,0.45); }
+      const lx=((x-x0)/bw-.5)*LOGO.w, ly=(.5-(y-y0)/bh)*hgt;
+      layers.forEach((lz,li)=>{
+        home.push(LOGO.x+lx,LOGO.y+ly,LOGO.z+lz);
+        local.push(lx,ly,lz);
+        const h1=hash(x,y,li), h2=hash(y,x,li+9);
+        const depth=1-Math.abs(li-2)/2; // 0 tepi lapis, 1 tengah
+        const bright=0.86+0.28*h2;
+        if(red) col.push(0.95*bright,0.28*bright,0.24*bright);
+        else col.push(0.16*bright,0.85*bright,0.45*bright);
+        dot.push(0.68+0.55*h1+0.22*depth, 0.52+0.34*depth+0.14*h2);
+        phase.push(h1*6.283);
+      });
     }
     const n=home.length/3;
-    pt={ n, settled:true, home:new Float32Array(home), pos:new Float32Array(home),
+    pt={ n, settled:false, home:new Float32Array(home),
+         local:new Float32Array(local), phase:new Float32Array(phase),
+         pos:new Float32Array(home),
          vel:new Float32Array(n*3), col:new Float32Array(col),
-         posBuf:gl.createBuffer(), colBuf:gl.createBuffer() };
+         dot:new Float32Array(dot),
+         posBuf:gl.createBuffer(), colBuf:gl.createBuffer(),
+         dotBuf:gl.createBuffer() };
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.col,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,pt.dot,gl.STATIC_DRAW);
   }
 
   function resize(){
@@ -1321,12 +1347,21 @@ function initRoomStage(){
     gl.viewport(0,0,canvas.width,canvas.height);
   }
 
-  /* pointer: raycast ke bidang logo (z=LOGO.z), dorong partikel 3D */
+  /* Sifat glyph Emotion: logo berputar/miring halus mengikuti posisi
+     pointer di layar (yaw/pitch/roll damping), kembali tenang saat
+     pointer diam/keluar. Tilt hanya orientasi: logo tetap berdiri di
+     titiknya di tanjung, tidak berpindah tempat. Kursor native tetap,
+     tanpa trail/dot/ring/asap. */
   let pointer=null, pointerVel=[0,0,0], lastPointer=0;
+  let tilt={yaw:0,pitch:0,roll:0}, tiltTarget={yaw:0,pitch:0,roll:0};
+  let sway={x:0,y:0}, swayTarget={x:0,y:0}; // parallax latar sangat halus
   const onMove=e=>{
     if(!glReady) return;
     const r=canvas.getBoundingClientRect();
     const nx=((e.clientX-r.left)/r.width)*2-1, ny=-(((e.clientY-r.top)/r.height)*2-1);
+    const cx=Math.max(-1,Math.min(1,nx)), cy=Math.max(-1,Math.min(1,ny));
+    tiltTarget={yaw:cx*0.42, pitch:-cy*0.27, roll:-cx*0.07};
+    swayTarget={x:cx*0.055, y:cy*0.035};
     const asp=r.width/r.height, t=Math.tan(0.96/2);
     // basis kamera dari posisi saat ini
     const fwd=[LOGO.x-camPos[0],LOGO.y-camPos[1],LOGO.z-camPos[2]];
@@ -1334,54 +1369,109 @@ function initRoomStage(){
     let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1; right=right.map(v=>v/rl);
     const up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2], right[0]*fwd[1]-right[1]*fwd[0]];
     const dir=[0,1,2].map(i=>fwd[i]+right[i]*nx*t*asp+up[i]*ny*t);
-    if(Math.abs(dir[2])<1e-4) return;
-    const s=(LOGO.z-camPos[2])/dir[2]; if(s<0) return;
-    const hit=[camPos[0]+dir[0]*s, camPos[1]+dir[1]*s, LOGO.z];
+    // raycast ke bidang logo yang menghadap kamera (benar dari semua
+    // sudut orbit drone, bukan hanya dari depan)
+    const denom=dir[0]*fwd[0]+dir[1]*fwd[1]+dir[2]*fwd[2];
+    if(Math.abs(denom)<1e-4) return;
+    const s=((LOGO.x-camPos[0])*fwd[0]+(LOGO.y-camPos[1])*fwd[1]
+            +(LOGO.z-camPos[2])*fwd[2])/denom;
+    if(s<0) return;
+    const hit=[camPos[0]+dir[0]*s, camPos[1]+dir[1]*s, camPos[2]+dir[2]*s];
     const now=performance.now();
     if(pointer && now>lastPointer){ const k=1000/Math.max(8,now-lastPointer);
       pointerVel=pointerVel.map((v,i)=>v*.5+(hit[i]-pointer[i])*k*.5); }
     pointer=hit; lastPointer=now; if(pt) pt.settled=false;
   };
+  const onPointerLeave=()=>{
+    tiltTarget={yaw:0,pitch:0,roll:0}; swayTarget={x:0,y:0};
+    pointer=null; pointerVel=[0,0,0];
+  };
 
   function stepParticles(dt, now){
     if(!pt || reduced) return;
     const idle=lastPointer?now-lastPointer:9999;
-    if(pt.settled && !pointer) return; // diam crisp: nol beban CPU per frame
+    const tS=now/1000;
+    // pointer diam >2,5 detik: orientasi kembali tenang ke netral
+    if(idle>2500){ tiltTarget={yaw:0,pitch:0,roll:0}; swayTarget={x:0,y:0}; }
+    // damping frame-rate independent: tilt mengejar target dengan
+    // inersia halus (rasa glyph Emotion), tidak pernah lompat.
+    const kT=1-Math.exp(-dt*3.4), kS=1-Math.exp(-dt*2.2);
+    tilt.yaw+=(tiltTarget.yaw-tilt.yaw)*kT;
+    tilt.pitch+=(tiltTarget.pitch-tilt.pitch)*kT;
+    tilt.roll+=(tiltTarget.roll-tilt.roll)*kT;
+    sway.x+=(swayTarget.x-sway.x)*kS;
+    sway.y+=(swayTarget.y-sway.y)*kS;
+    // matriks orientasi logo: roll -> pitch -> yaw, di sekitar pusat
+    // logo yang tetap berdiri di tanjung (posisi tidak berpindah).
+    const cy=Math.cos(tilt.yaw), sy=Math.sin(tilt.yaw);
+    const cp=Math.cos(tilt.pitch), sp2=Math.sin(tilt.pitch);
+    const cr=Math.cos(tilt.roll), sr=Math.sin(tilt.roll);
+    // denyut napas: skala glyph membesar-mengecil sangat halus +
+    // melayang vertikal tipis, seperti massa hidup yang tenang.
+    const breath=1+0.013*Math.sin(tS*0.85);
+    const floatY=0.012*Math.sin(tS*0.62+1.3);
     const ramp=clamp01((idle-250)/450);
-    const spring=42+58*ramp, dampF=Math.exp(-dt*(7+11*ramp));
-    const settle=idle>800?Math.exp(-dt*9):1;
+    // spring sedikit under-damped saat aktif (aliran menyatu terasa
+    // elastis), makin kaku+teredam saat pulang agar crisp.
+    const spring=24+40*ramp, dampF=Math.exp(-dt*(3.5+7*ramp));
+    const settle=idle>1100?Math.exp(-dt*5):1;
     const pSpeed=Math.hypot(...pointerVel);
     for(let i=0;i<pt.n;i++){
       const j=i*3;
-      if(pointer && idle<90 && pSpeed>0.35){
+      // home dinamis: titik lokal + gelombang aliran halus melintasi
+      // glyph (fase dari posisi, bukan acak kelap-kelip) lalu tilt.
+      let lx=pt.local[j]*breath, ly=pt.local[j+1]*breath, lz=pt.local[j+2];
+      const wave=Math.sin(lx*3.4 - tS*1.55 + ly*2.1 + pt.phase[i]*0.35);
+      lz+=0.020*wave;
+      lx+=0.005*Math.sin(tS*0.9+pt.phase[i]);
+      ly+=0.005*Math.cos(tS*0.78+pt.phase[i]*1.3);
+      // roll (Z)
+      let x1=lx*cr-ly*sr, y1=lx*sr+ly*cr, z1=lz;
+      // pitch (X)
+      let y2=y1*cp-z1*sp2, z2=y1*sp2+z1*cp;
+      // yaw (Y)
+      const hx=LOGO.x + x1*cy + z2*sy;
+      const hy=LOGO.y + floatY + y2;
+      const hz=LOGO.z - x1*sy + z2*cy;
+      // pointer dekat logo: dorong mengikuti arah+kecepatan gerakan,
+      // pusaran di sekitar pointer; gerakan pelan pun terasa, cepat
+      // bisa menyebar. Kekuatan dibatasi agar glyph tidak hancur.
+      if(pointer && idle<140){
         const dx=pt.pos[j]-pointer[0], dy=pt.pos[j+1]-pointer[1], dz=pt.pos[j+2]-pointer[2];
-        const dist=Math.hypot(dx,dy,dz), R=0.62;
+        const dist=Math.hypot(dx,dy,dz), R=0.66;
         if(dist<R && dist>1e-4){
-          const fall=1-dist/R, sp=Math.min(1.7,pSpeed/2.4);
-          const push=fall*(0.5+sp*1.6);
-          pt.vel[j]  += ((dx/dist)*push + (-dy/dist)*fall*sp*0.8 + pointerVel[0]*fall*0.55)*dt;
-          pt.vel[j+1]+= ((dy/dist)*push + ( dx/dist)*fall*sp*0.8 + pointerVel[1]*fall*0.55)*dt;
-          pt.vel[j+2]+= ((dz/dist)*push*0.7 + pointerVel[2]*fall*0.3)*dt;
+          const fall=1-dist/R, fall2=fall*fall;
+          const sp=Math.min(1.8,pSpeed/2.2);
+          const push=fall2*(0.55+sp*2.0);
+          pt.vel[j]  += ((dx/dist)*push + (-dy/dist)*fall2*(0.25+sp*1.05)
+                        + pointerVel[0]*fall2*0.62)*dt;
+          pt.vel[j+1]+= ((dy/dist)*push + ( dx/dist)*fall2*(0.25+sp*1.05)
+                        + pointerVel[1]*fall2*0.62)*dt;
+          pt.vel[j+2]+= ((dz/dist)*push*0.75 + pointerVel[2]*fall2*0.34)*dt;
         }
       }
-      for(let k=0;k<3;k++){
-        pt.vel[j+k]+=(-spring*(pt.pos[j+k]-pt.home[j+k]))*dt;
-        pt.vel[j+k]*=dampF;
-        pt.pos[j+k]+=pt.vel[j+k]*dt;
-        if(settle<1) pt.pos[j+k]=pt.home[j+k]+(pt.pos[j+k]-pt.home[j+k])*settle;
+      pt.vel[j]  +=(-spring*(pt.pos[j]-hx))*dt;
+      pt.vel[j+1]+=(-spring*(pt.pos[j+1]-hy))*dt;
+      pt.vel[j+2]+=(-spring*(pt.pos[j+2]-hz))*dt;
+      pt.vel[j]*=dampF; pt.vel[j+1]*=dampF; pt.vel[j+2]*=dampF;
+      pt.pos[j]+=pt.vel[j]*dt;
+      pt.pos[j+1]+=pt.vel[j+1]*dt;
+      pt.pos[j+2]+=pt.vel[j+2]*dt;
+      if(settle<1){
+        pt.pos[j]=hx+(pt.pos[j]-hx)*settle;
+        pt.pos[j+1]=hy+(pt.pos[j+1]-hy)*settle;
+        pt.pos[j+2]=hz+(pt.pos[j+2]-hz)*settle;
       }
-      const dx=pt.pos[j]-pt.home[j],dy=pt.pos[j+1]-pt.home[j+1],dz=pt.pos[j+2]-pt.home[j+2];
-      const dm=Math.hypot(dx,dy,dz), maxD=0.55;
+      const dx=pt.pos[j]-hx,dy=pt.pos[j+1]-hy,dz=pt.pos[j+2]-hz;
+      const dm=Math.hypot(dx,dy,dz), maxD=0.58;
       if(dm>maxD){ const f=maxD/dm;
-        pt.pos[j]=pt.home[j]+dx*f; pt.pos[j+1]=pt.home[j+1]+dy*f; pt.pos[j+2]=pt.home[j+2]+dz*f; }
-      if(idle>800 && dm<0.004){ pt.pos[j]=pt.home[j];pt.pos[j+1]=pt.home[j+1];pt.pos[j+2]=pt.home[j+2];
-        pt.vel[j]=pt.vel[j+1]=pt.vel[j+2]=0; }
+        pt.pos[j]=hx+dx*f; pt.pos[j+1]=hy+dy*f; pt.pos[j+2]=hz+dz*f; }
     }
-    pointerVel=pointerVel.map(v=>v*Math.exp(-dt*7));
-    if(idle>250) pointer=null;
-    if(idle>1400){ // snap final persis ke home, lalu berhenti menghitung
-      pt.pos.set(pt.home); pt.vel.fill(0); pt.settled=true; }
+    pointerVel=pointerVel.map(v=>v*Math.exp(-dt*6));
+    if(idle>300) pointer=null;
+    pt.settled=false; // glyph hidup: napas/aliran selalu berjalan halus
   }
+
 
   function draw(){
     resize();
@@ -1405,6 +1495,13 @@ function initRoomStage(){
     const cr=Math.cos(roll), sr=Math.sin(roll);
     const rightR=right.map((v,i)=>v*cr+up[i]*sr);
     const upR=up.map((v,i)=>v*cr-right[i]*sr);
+    // parallax lanskap sangat halus mengikuti pointer: kamera drone
+    // bergeser sentimeter, latar dan logo terpisah kedalamannya.
+    if(!reduced){
+      camPos[0]+=rightR[0]*sway.x+upR[0]*sway.y;
+      camPos[1]+=rightR[1]*sway.x+upR[1]*sway.y;
+      camPos[2]+=rightR[2]*sway.x+upR[2]*sway.y;
+    }
     const mvp=M.mul(M.persp(0.96,asp,0.08,60), M.look(camPos,lookAt,upR));
     const nowS=reduced?0:performance.now()/1000;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -1474,17 +1571,29 @@ function initRoomStage(){
     if(pt){
       gl.useProgram(ptProg);
       gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
-      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),0.014);
+      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),0.0155);
       gl.uniform1f(gl.getUniformLocation(ptProg,"uH"),canvas.height);
       const pPos=gl.getAttribLocation(ptProg,"aPos"), pCol=gl.getAttribLocation(ptProg,"aCol");
+      const pDot=gl.getAttribLocation(ptProg,"aDot");
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
+      gl.enableVertexAttribArray(pDot);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
       gl.bufferData(gl.ARRAY_BUFFER,pt.pos,gl.DYNAMIC_DRAW);
       gl.vertexAttribPointer(pPos,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
       gl.vertexAttribPointer(pCol,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
+      gl.vertexAttribPointer(pDot,2,gl.FLOAT,false,0,0);
+      // alpha lembut per titik; depth test tetap (rumput foreground
+      // bisa menutupi), tanpa tulis depth agar lapis glyph menyatu.
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
       gl.drawArrays(gl.POINTS,0,pt.n);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
+      gl.disableVertexAttribArray(pDot);
     }
   }
 
@@ -1570,12 +1679,14 @@ function initRoomStage(){
     io.observe(stage);
     addEventListener("resize",requestTick);
     addEventListener("pointermove",onMove,{passive:true});
+    document.documentElement.addEventListener("pointerleave",onPointerLeave);
     document.addEventListener("visibilitychange",requestTick);
     roomGLCleanup=()=>{
       destroyed=true; io.disconnect();
       if(raf) cancelAnimationFrame(raf);
       removeEventListener("resize",requestTick);
       removeEventListener("pointermove",onMove);
+      document.documentElement.removeEventListener("pointerleave",onPointerLeave);
       document.removeEventListener("visibilitychange",requestTick);
       roomProgressValue=0;
     };
