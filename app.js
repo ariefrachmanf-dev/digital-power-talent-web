@@ -538,6 +538,10 @@ function bindView(){
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /* HP portrait/landscape pendek: beban render diturunkan tanpa
    mengubah desktop. Rotasi HP tetap terdeteksi dari sisi pendek. */
+/* Smoothness: damping eksponensial frame-rate independent +
+   soft cap tanh (tidak ada potongan mendadak di batas). */
+const dampF=(cur,tgt,lambda,dt)=>cur+(tgt-cur)*(1-Math.exp(-lambda*dt));
+const softCap=(v,cap)=>cap*Math.tanh(v/cap);
 const phoneLike = () => Math.min(innerWidth, innerHeight) <= 540 &&
   (innerWidth <= 1100 || matchMedia("(pointer: coarse)").matches);
 let revealIO = null;
@@ -677,9 +681,9 @@ function initHeroParticles(){
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let W=0, H=0, logoGeom=null, lastDraw=0;
   let lastPtr=null;
-  const SPRING_K=11, SPRING_C=3.4; // mengalir pulang, underdamped
+  const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
-              intensity:0,active:false};
+              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false};
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -713,16 +717,16 @@ function initHeroParticles(){
       const freedom=edge?1.0:0.38;
       // ±75% butiran berhak berloncatan/embara bergantian (tier
       // kuat/sedang/ringan); inti diredam agar tD tetap terbaca.
-      const hopTier=h3>0.92?0.06+0.06*h1
-        :h3>0.70?0.034+0.030*h1
-        :h3>0.25?0.016+0.022*h1:0;
+      const hopTier=h3>0.92?0.085+0.080*h1
+        :h3>0.70?0.048+0.042*h1
+        :h3>0.25?0.024+0.032*h1:0.010+0.014*h1;
       points.push({hx:x/sw-.5+(h1-.5)*0.004,hy:y/sh-.5+(h2-.5)*0.004,red,
         size:(grid===2?0.62:0.55)*(0.7+0.65*h1)*(edge?1.35:1),
         alpha:0.55+0.42*h2,bright:0.78+0.34*h1,
-        p1:h1*6.283,p2:h2*6.283,freq:0.50+1.05*h2,
-        amp:(0.015+0.024*h1)*freedom,
-        wanderAmp:hopTier*(0.45+0.55*freedom),
-        wanderFreq:0.16+0.24*h2,
+        p1:h1*6.283,p2:h2*6.283,freq:0.38+0.72*h2,
+        amp:(0.026+0.040*h1)*(0.55+0.45*freedom),
+        wanderAmp:hopTier*(0.60+0.40*freedom),
+        wanderFreq:0.13+0.20*h2,
         dir:h2*Math.PI*2,free:freedom,dx:0,dy:0,vx:0,vy:0});
     }
     return points.length>=80;
@@ -756,11 +760,11 @@ function initHeroParticles(){
     // memampat-mengembang lunak (squash x/y berlawanan fase) dan
     // bergeser/berputar sangat tipis seperti massa bean bag empuk.
     const floatPhase=reduced?0:(Math.sin(tS*0.85+1.3)+0.45*Math.sin(tS*0.37+0.4))/1.45;
-    const squash=reduced?0:0.006*Math.sin(tS*0.62+0.8)+0.003*Math.sin(tS*1.13+2.4);
+    const squash=reduced?0:0.003*Math.sin(tS*0.62+0.8)+0.0015*Math.sin(tS*1.13+2.4);
     const scale=Math.min(W*widthFrac/0.84,H*0.382/0.858),
       ox=W*0.618+(reduced?0:Math.sin(tS*0.29+1.1)*W*0.0035),
       oy=H*0.382+floatPhase*H*0.012;
-    const tilt=reduced?0:0.008*Math.sin(tS*0.44+0.6)+0.004*Math.sin(tS*0.91+2.0);
+    const tilt=reduced?0:0.004*Math.sin(tS*0.44+0.6)+0.002*Math.sin(tS*0.91+2.0);
     const logoX=v=>ox+v*scale*0.84*(1+squash);
     const logoY=v=>oy+v*scale*0.858*(1-squash*0.8);
     logoGeom={ox,oy,rx:scale*0.42,ry:scale*0.429};
@@ -770,51 +774,56 @@ function initHeroParticles(){
     // follow kecepatan kursor + pull ke kursor + vortex adukan
     // mengelilingi kursor dan pusat logo (bola padat berputar).
     stir.intensity=0;
-    if(stir.active&&!reduced){
-      if(now-stir.lastMove>90){
-        const decay=Math.exp(-dtDraw*7);
+    if((stir.active||stir.env>=0.004)&&!reduced){
+      stir.sx=dampF(stir.sx,stir.x,16,dtDraw); stir.sy=dampF(stir.sy,stir.y,16,dtDraw);
+      stir.svx=dampF(stir.svx,stir.vx,9,dtDraw); stir.svy=dampF(stir.svy,stir.vy,9,dtDraw);
+      stir.dragK=dampF(stir.dragK,stir.dragging?0.6:1,6,dtDraw);
+      const idle=now-stir.lastMove>45;
+      if(idle){
+        const decay=Math.exp(-dtDraw*2.6);
         stir.vx*=decay; stir.vy*=decay; stir.angVel*=decay;
-        if(Math.hypot(stir.vx,stir.vy)<25&&Math.abs(stir.angVel)<0.25)
-          stir.active=false;
       }
-      if(stir.active){
-        const speed=Math.hypot(stir.vx,stir.vy);
-        const speedNorm=Math.tanh(Math.max(0,speed-60)/650);
-        const stirNorm=Math.tanh(Math.abs(stir.angVel)/5);
-        const dragK=stir.dragging?0.6:1;
-        const intensity=Math.max(speedNorm,stirNorm)*dragK;
-        if(intensity>=0.02){
+      {
+        const speed=Math.hypot(stir.svx,stir.svy);
+        const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
+        const stirNormS=Math.tanh(stir.angVel/5);
+        const stirNorm=Math.abs(stirNormS);
+        const envTarget=idle?0:Math.max(speedNorm,stirNorm);
+        stir.env=dampF(stir.env,envTarget,envTarget>stir.env?7:3.2,dtDraw);
+        if(stir.env<0.004) stir.active=false;
+        const dragK=stir.dragK;
+        const intensity=stir.env*dragK;
+        if(intensity>=0.004){
           stir.intensity=intensity;
           const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
-          const sgn=stir.angVel>=0?1:-1;
-          const followK=4.2*speedNorm*dragK;
-          const pullK=2.0*wpx*(0.35+0.65*speedNorm)*dragK;
-          const vortexK=3.2*wpx*stirNorm*dragK;
-          const cVortexK=2.2*wpx*stirNorm*dragK;
-          const cPullK=1.6*wpx*stirNorm*dragK;
+          const followK=4.2*stir.env*dragK;
+          const pullK=2.0*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
+          const vortexK=3.2*wpx*stirNormS*dragK*stir.env;
+          const cVortexK=2.2*wpx*stirNormS*dragK*stir.env;
+          const cPullK=1.6*wpx*stirNorm*dragK*stir.env;
           for(const q of points){
             const vary=0.55+0.45*q.free;
             let ax=0, ay=0;
             const px=logoX(q.hx)+q.dx, py=logoY(q.hy)+q.dy;
-            const rx=px-stir.x, ry=py-stir.y, d2=rx*rx+ry*ry;
+            const rx=px-stir.sx, ry=py-stir.sy, d2=rx*rx+ry*ry;
             if(d2<R2){
               const f0=1-d2/R2, fall=f0*f0;
               const d=Math.sqrt(d2)||1e-6, inv=1/d;
               const fk=followK*fall*vary;
-              ax+=(stir.vx*0.92-q.vx)*fk;
-              ay+=(stir.vy*0.92-q.vy)*fk;
+              ax+=(stir.svx*0.92-q.vx)*fk;
+              ay+=(stir.svy*0.92-q.vy)*fk;
               const pull=pullK*fall*vary*(d/(d+0.18*wpx))*inv;
               ax-=rx*pull; ay-=ry*pull;
               // tangensial layar (y ke bawah): searah jarum jam +
-              const vk=vortexK*fall*vary*sgn*inv;
+              const vk=vortexK*fall*vary*inv;
               ax+=-ry*vk; ay+=rx*vk;
             }
-            if(stirNorm>0.02){
+            if(stirNorm>0.004){
               const cx=px-ox, cy=py-oy;
               const dc=Math.hypot(cx,cy)||1e-6;
               if(dc<Rc){
                 const f0=1-(dc/Rc)*(dc/Rc), fallc=f0*f0, invc=1/dc;
-                const vk=cVortexK*fallc*vary*sgn*invc;
+                const vk=cVortexK*fallc*vary*invc;
                 ax+=-cy*vk; ay+=cx*vk;
                 const inw=cPullK*fallc*vary*(dc/(dc+0.15*wpx))*invc;
                 ax-=cx*inw; ay-=cy*inw;
@@ -822,10 +831,10 @@ function initHeroParticles(){
             }
             if(ax||ay){
               const am=Math.hypot(ax,ay), amax=14*wpx;
-              if(am>amax){ ax*=amax/am; ay*=amax/am; }
+              if(am>0){ const k=softCap(am,amax)/am; ax*=k; ay*=k; }
               q.vx+=ax*dtDraw; q.vy+=ay*dtDraw;
               const vm=Math.hypot(q.vx,q.vy), vmax=2.6*wpx;
-              if(vm>vmax){ q.vx*=vmax/vm; q.vy*=vmax/vm; }
+              if(vm>0){ const k=softCap(vm,vmax)/vm; q.vx*=k; q.vy*=k; }
             }
           }
         }
@@ -837,26 +846,26 @@ function initHeroParticles(){
     // menjalar glyph (fase bergantung posisi = lag elastis).
     const driftOf=p=>{
       if(reduced) return [0,0];
-      const f=p.freq, gate=0.30+0.70*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p.p1),2);
+      const f=p.freq, gate=0.45+0.55*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p.p1),2);
       const amp=p.amp*scale*gate;
       let dx=amp*(0.62*Math.sin(tS*f+p.p1)+0.38*Math.sin(tS*f*2.31+p.p2*1.3));
       let dy=amp*(0.55*Math.sin(tS*f*1.37+p.p2)+0.45*Math.sin(tS*f*0.71+p.p1*2.1))
              -amp*0.55*Math.pow(Math.max(0,Math.sin(tS*f*0.83+p.p2)),3);
-      const rollA=tS*f*2.9+p.p2*2.7;
+      const rollA=tS*f*1.9+p.p2*2.7;
       dx+=Math.cos(rollA)*amp*0.45; dy+=Math.sin(rollA)*amp*0.36;
       if(p.wanderAmp){
         // selubung lebih lebar: lebih banyak butiran aktif bergantian
         const w=Math.pow(Math.max(0,Math.sin(tS*p.wanderFreq*6.283+p.p1)),2.5);
-        const a=p.dir+0.7*Math.sin(tS*0.13+p.p2);
+        const a=p.dir+tS*(0.04+0.10*((p.p2*0.37)%1))+0.9*Math.sin(tS*0.11+p.p2);
         dx+=Math.cos(a)*p.wanderAmp*scale*w;
         dy+=Math.sin(a)*p.wanderAmp*scale*w*0.8
            -Math.sin(w*Math.PI)*p.wanderAmp*scale*0.55;
       }
       // geseran granular menjalar: kelompok butiran bergeser seirama
-      const wave=Math.sin(p.hx*9.0+p.hy*11.0-tS*1.35);
-      dx+=wave*scale*0.007; dy+=Math.cos(p.hx*7.6-p.hy*9.6-tS*1.12)*scale*0.006;
+      const wave=Math.sin(p.hx*9.0+p.hy*11.0-tS*0.9);
+      dx+=wave*scale*0.0025; dy+=Math.cos(p.hx*7.6-p.hy*9.6-tS*0.78)*scale*0.002;
       const slump=Math.pow(Math.max(0,Math.sin(p.hx*3.2-tS*0.23+Math.sin(p.hy*3.8))),6);
-      dx+=slump*scale*0.008; dy+=slump*scale*0.006;
+      dx+=slump*scale*0.003; dy+=slump*scale*0.002;
       return [dx,dy];
     };
     ctx.clearRect(0,0,W,H);
@@ -879,23 +888,31 @@ function initHeroParticles(){
       const hop=driftOf(p);
       const rx=p.hx*Math.cos(tilt)-p.hy*Math.sin(tilt)*0.84,
             ry=p.hx*Math.sin(tilt)/0.84+p.hy*Math.cos(tilt);
-      ctx.globalAlpha=p.alpha;
+      const glow=reduced?0.5:Math.pow(0.5+0.5*Math.sin(tS*(0.55+((p.p1*0.37)%1)*1.05)+p.p1*2.7),2);
+      ctx.globalAlpha=p.alpha*(0.82+0.28*glow);
       // kecerahan per titik, hue tetap murni terpisah
       ctx.fillStyle=p.red
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       if(p.dx||p.dy||p.vx||p.vy){
-        const springK=SPRING_K*(1-0.55*stir.intensity);
-        p.vx+=(-springK*p.dx-SPRING_C*p.vx)*dtDraw;
-        p.vy+=(-springK*p.dy-SPRING_C*p.vy)*dtDraw;
-        p.dx+=p.vx*dtDraw; p.dy+=p.vy*dtDraw;
-        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.84*0.62;
-        if(dm>dmax){ p.dx*=dmax/dm; p.dy*=dmax/dm; }
-        if(Math.abs(p.dx)<0.05&&Math.abs(p.dy)<0.05&&
-           Math.abs(p.vx)<2&&Math.abs(p.vy)<2){ p.dx=p.dy=p.vx=p.vy=0; }
+        const springK=SPRING_K*(1-0.70*stir.intensity);
+        const sub=Math.max(1,Math.min(6,Math.ceil(dtDraw/(1/120)))),
+              h=dtDraw/sub;
+        for(let sIdx=0;sIdx<sub;sIdx++){
+          p.vx+=(-springK*p.dx-SPRING_C*p.vx)*h;
+          p.vy+=(-springK*p.dy-SPRING_C*p.vy)*h;
+          p.dx+=p.vx*h; p.dy+=p.vy*h;
+        }
+        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.84*0.62,
+              dsoft=scale*0.84*0.45;
+        if(dm>dsoft){ const mapped=dsoft+(dmax-dsoft)*
+            Math.tanh((dm-dsoft)/(dmax-dsoft)), k=mapped/dm;
+          p.dx*=k; p.dy*=k; }
+        if(Math.abs(p.dx)<0.03&&Math.abs(p.dy)<0.03&&
+           Math.abs(p.vx)<1&&Math.abs(p.vy)<1){ p.dx=p.dy=p.vx=p.vy=0; }
       }
       ctx.beginPath();
-      ctx.arc(logoX(rx)+hop[0]+p.dx, logoY(ry)+hop[1]+p.dy, p.size, 0, Math.PI*2);
+      ctx.arc(logoX(rx)+hop[0]+p.dx, logoY(ry)+hop[1]+p.dy, p.size*(0.92+0.20*glow), 0, Math.PI*2);
       ctx.fill();
     }
     ctx.globalAlpha=1;
@@ -920,19 +937,20 @@ function initHeroParticles(){
     if(logoGeom){
       const mx=x-logoGeom.ox, my=y-logoGeom.oy;
       const nd=(mx/(logoGeom.rx*1.9))**2+(my/(logoGeom.ry*1.9))**2;
-      if(nd>1){ lastPtr=null; stir.active=false; return; }
+      if(nd>1){ lastPtr=null; stir.lastMove=Math.min(stir.lastMove,performance.now()-50); return; }
       if(lastPtr&&lastPtr.id===e.pointerId){
         const dt=(now-lastPtr.t)/1000;
         if(dt>0.004&&dt<0.12){
-          stir.vx+=((x-lastPtr.x)/dt-stir.vx)*0.45;
-          stir.vy+=((y-lastPtr.y)/dt-stir.vy)*0.45;
+          const pa=1-Math.exp(-dt*13); // EMA berbasis waktu, bukan per-event
+          stir.vx+=((x-lastPtr.x)/dt-stir.vx)*pa;
+          stir.vy+=((y-lastPtr.y)/dt-stir.vy)*pa;
           const a0=Math.atan2(lastPtr.y-logoGeom.oy,lastPtr.x-logoGeom.ox);
           const a1=Math.atan2(my,mx);
           let da=a1-a0;
           if(da>Math.PI)da-=Math.PI*2; else if(da<-Math.PI)da+=Math.PI*2;
           if(Math.hypot(mx,my)>logoGeom.rx*0.25){
-            const av=Math.max(-14,Math.min(14,da/dt));
-            stir.angVel+=(av-stir.angVel)*0.35;
+            const av=14*Math.tanh((da/dt)/14); // soft cap kecepatan sudut
+            stir.angVel+=(av-stir.angVel)*(1-Math.exp(-dt*9));
           }
           stir.lastMove=now; stir.active=true;
           stir.dragging=!!e.buttons;
@@ -940,6 +958,7 @@ function initHeroParticles(){
         }
       }
       stir.x=x; stir.y=y;
+      if(!stir.init){ stir.sx=x; stir.sy=y; stir.init=true; }
     }
     lastPtr={id:e.pointerId,x,y,t:now};
   };
@@ -1464,8 +1483,9 @@ function initRoomStage(){
      kelap-kelip), massa terasa menyatu. */
   const ptProg = program(
     `attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aDot;
+     attribute float aPhase;
      uniform mat4 uMVP; uniform float uSize; uniform float uH;
-     uniform float uCamDist;
+     uniform float uCamDist; uniform float uTime;
      varying vec3 vCol; varying float vAlpha;
      void main(){ vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
        // Peneduh kedalaman: titik terdekat kamera paling terang &
@@ -1473,9 +1493,11 @@ function initRoomStage(){
        // mendominasi; hijau jauh hanya mengintip redup di celah.
        float rel=-mv.z-uCamDist; // <0 lebih dekat dari pusat logo
        float shade=clamp(1.06-rel*0.85,0.30,1.14);
-       vCol=aCol*shade;
-       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0);
-       gl_PointSize=clamp(uSize*aDot.x*uH/max(0.4,-mv.z),1.0,7.0); }`,
+       float gf=0.55+fract(aPhase*0.371)*1.05;
+       float glow=pow(0.5+0.5*sin(uTime*gf+aPhase*2.7),2.0);
+       vCol=aCol*shade*(0.78+0.42*glow);
+       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow);
+       gl_PointSize=clamp(uSize*aDot.x*(0.92+0.20*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
      void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
        if(d>0.25) discard;
@@ -1483,7 +1505,7 @@ function initRoomStage(){
        // celah antar titik tetap terlihat (bukan blok solid)
        float core=smoothstep(0.25,0.15,d);
        float alpha=vAlpha*(0.42+0.58*core);
-       if(alpha<0.30) discard; // alpha-test: tepi pudar tidak menulis depth
+       if(alpha<0.16) discard; // alpha-test: tepi pudar tidak menulis depth
        gl_FragColor=vec4(vCol,alpha); }`);
 
   /* Rerumputan natural = bilah pita melengkung 3 segmen (bukan
@@ -1509,7 +1531,7 @@ function initRoomStage(){
        float windBend=(sin(uTime*freq+aData.y)
                   +0.45*sin(uTime*freq*2.27+aData.y*1.71))
                  *0.042*aData.w*gust*t*t;
-       float flutter=sin(uTime*(freq*3.1)+aData.y*2.3)*0.012*aData.w*t*t*t;
+       float flutter=sin(uTime*(freq*1.9)+aData.y*2.3)*0.010*aData.w*t*t*t;
        p.x+=0.94*windBend-0.34*flutter; p.z+=0.34*windBend+0.94*flutter;
        p.y-=windBend*windBend*2.4*t;
        vec4 mv=uMVP*vec4(p,1.0); vDist=-mv.z; gl_Position=mv; }`,
@@ -1671,6 +1693,8 @@ function initRoomStage(){
     pt:{aPos:gl.getAttribLocation(ptProg,"aPos"),
       aCol:gl.getAttribLocation(ptProg,"aCol"),
       aDot:gl.getAttribLocation(ptProg,"aDot"),
+      aPhase:gl.getAttribLocation(ptProg,"aPhase"),
+      uTime:gl.getUniformLocation(ptProg,"uTime"),
       uMVP:gl.getUniformLocation(ptProg,"uMVP"),
       uSize:gl.getUniformLocation(ptProg,"uSize"),
       uCamDist:gl.getUniformLocation(ptProg,"uCamDist"),
@@ -1710,9 +1734,9 @@ function initRoomStage(){
      Warna hijau/merah persis sama, oklusi kedalaman tetap. */
   let camRight=[1,0,0], camUp=[0,1,0], camFwd=[0,0,-1], camMvp=null;
   let logoScreen=null; // {x,y,rx,ry} piksel viewport, dari draw()
-  const SPRING_K=11, SPRING_C=3.4; // mengalir pulang, underdamped
+  const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
-              intensity:0,active:false};
+              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false};
   let lastPointer=null;
   function queuePointerImpulse(e){
     if(reduced||!pt||!logoScreen) { lastPointer=null; stir.active=false; return; }
@@ -1721,13 +1745,14 @@ function initRoomStage(){
     const x=e.clientX, y=e.clientY, now=performance.now();
     const mx=x-logoScreen.x, my=y-logoScreen.y;
     const nd=(mx/(logoScreen.rx*1.9))**2+(my/(logoScreen.ry*1.9))**2;
-    if(nd>1){ lastPointer=null; stir.active=false; return; }
+    if(nd>1){ lastPointer=null; stir.lastMove=Math.min(stir.lastMove,performance.now()-50); return; }
     if(lastPointer&&lastPointer.id===e.pointerId){
       const dt=(now-lastPointer.t)/1000;
       if(dt>0.004&&dt<0.12){
         // kecepatan kursor dihaluskan (EMA) agar medan stabil
-        stir.vx+=((x-lastPointer.x)/dt-stir.vx)*0.45;
-        stir.vy+=((y-lastPointer.y)/dt-stir.vy)*0.45;
+        const pa=1-Math.exp(-dt*13);
+        stir.vx+=((x-lastPointer.x)/dt-stir.vx)*pa;
+        stir.vy+=((y-lastPointer.y)/dt-stir.vy)*pa;
         // kecepatan sudut mengelilingi pusat logo = deteksi adukan
         const a0=Math.atan2(lastPointer.y-logoScreen.y,
                             lastPointer.x-logoScreen.x);
@@ -1736,8 +1761,8 @@ function initRoomStage(){
         if(da>Math.PI)da-=Math.PI*2; else if(da<-Math.PI)da+=Math.PI*2;
         const rNow=Math.hypot(mx,my);
         if(rNow>logoScreen.rx*0.25){
-          const av=Math.max(-14,Math.min(14,da/dt));
-          stir.angVel+=(av-stir.angVel)*0.35;
+          const av=14*Math.tanh((da/dt)/14); // soft cap kecepatan sudut
+          stir.angVel+=(av-stir.angVel)*(1-Math.exp(-dt*9));
         }
         stir.lastMove=now; stir.active=true;
         stir.dragging=!!e.buttons; // drag orbit: stir 0,6x
@@ -1745,6 +1770,7 @@ function initRoomStage(){
       }
     }
     stir.x=x; stir.y=y;
+    if(!stir.init){ stir.sx=x; stir.sy=y; stir.init=true; }
     lastPointer={id:e.pointerId,x,y,t:now};
   }
   /* Medan gaya aduk kontinu, dihitung di ruang dunia (tanpa
@@ -1753,37 +1779,43 @@ function initRoomStage(){
      dan hanya jalan selama pointer aktif dekat logo. */
   function applyStirField(dt,now){
     stir.intensity=0;
-    if(!pt||!logoScreen||!stir.active) return;
-    if(now-stir.lastMove>90){ // kursor berhenti: medan meluruh
-      const decay=Math.exp(-dt*7);
+    if(!pt||!logoScreen||(!stir.active&&stir.env<0.004)) return;
+    // Pointer dihaluskan eksponensial: posisi/kecepatan medan
+    // mengejar kursor seperti air, bukan menempel kasar per event.
+    stir.sx=dampF(stir.sx,stir.x,16,dt); stir.sy=dampF(stir.sy,stir.y,16,dt);
+    stir.svx=dampF(stir.svx,stir.vx,9,dt); stir.svy=dampF(stir.svy,stir.vy,9,dt);
+    stir.dragK=dampF(stir.dragK,stir.dragging?0.6:1,6,dt);
+    const idle=now-stir.lastMove>45;
+    if(idle){ // kursor berhenti: inersia meluruh pelan, bukan mati mendadak
+      const decay=Math.exp(-dt*2.6);
       stir.vx*=decay; stir.vy*=decay; stir.angVel*=decay;
-      if(Math.hypot(stir.vx,stir.vy)<25&&Math.abs(stir.angVel)<0.25){
-        stir.active=false; return; }
     }
-    const speed=Math.hypot(stir.vx,stir.vy);
-    const speedNorm=Math.tanh(Math.max(0,speed-60)/650);
-    const stirNorm=Math.tanh(Math.abs(stir.angVel)/5);
-    const dragK=stir.dragging?0.6:1;
-    const intensity=Math.max(speedNorm,stirNorm)*dragK;
-    if(intensity<0.02) return;
+    const speed=Math.hypot(stir.svx,stir.svy);
+    const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
+    const stirNormS=Math.tanh(stir.angVel/5); // bertanda: arah pusaran kontinu
+    const stirNorm=Math.abs(stirNormS);
+    const envTarget=idle?0:Math.max(speedNorm,stirNorm);
+    stir.env=dampF(stir.env,envTarget,envTarget>stir.env?7:3.2,dt);
+    if(stir.env<0.004){ stir.active=false; return; }
+    const dragK=stir.dragK;
+    const intensity=stir.env*dragK;
     stir.intensity=intensity;
     const w=LOGO.w, pxPerWorld=Math.max(1,logoScreen.rx/(w/2));
-    const offX=(stir.x-logoScreen.x)/pxPerWorld;
-    const offY=-(stir.y-logoScreen.y)/pxPerWorld;
+    const offX=(stir.sx-logoScreen.x)/pxPerWorld;
+    const offY=-(stir.sy-logoScreen.y)/pxPerWorld;
     const px=LOGO.x+camRight[0]*offX+camUp[0]*offY;
     const py=LOGO.y+camRight[1]*offX+camUp[1]*offY;
     const pz=LOGO.z+camRight[2]*offX+camUp[2]*offY;
-    const pvx=(camRight[0]*stir.vx-camUp[0]*stir.vy)/pxPerWorld;
-    const pvy=(camRight[1]*stir.vx-camUp[1]*stir.vy)/pxPerWorld;
-    const pvz=(camRight[2]*stir.vx-camUp[2]*stir.vy)/pxPerWorld;
+    const pvx=(camRight[0]*stir.svx-camUp[0]*stir.svy)/pxPerWorld;
+    const pvy=(camRight[1]*stir.svx-camUp[1]*stir.svy)/pxPerWorld;
+    const pvz=(camRight[2]*stir.svx-camUp[2]*stir.svy)/pxPerWorld;
     const R=0.95*w, R2=R*R, Rc=1.1*w;
-    const sgn=stir.angVel>=0?1:-1;
     const pos=pt.pos, vel=pt.vel, org=pt.org;
-    const followK=4.2*speedNorm*dragK;
-    const pullK=2.0*w*(0.35+0.65*speedNorm)*dragK;
-    const vortexK=3.2*w*stirNorm*dragK;
-    const centerVortexK=2.2*w*stirNorm*dragK;
-    const centerPullK=1.6*w*stirNorm*dragK;
+    const followK=4.2*stir.env*dragK;
+    const pullK=2.0*w*(0.35+0.65*stir.env)*dragK*stir.env;
+    const vortexK=3.2*w*stirNormS*dragK*stir.env;
+    const centerVortexK=2.2*w*stirNormS*dragK*stir.env;
+    const centerPullK=1.6*w*stirNorm*dragK*stir.env;
     const accelMax=14*w, velMax=2.6*w;
     for(let i=0;i<pt.n;i++){
       const j=i*3;
@@ -1803,7 +1835,7 @@ function initRoomStage(){
         const pull=pullK*fall*vary*(d/(d+0.18*w))*inv;
         ax-=rx*pull; ay-=ry*pull; az-=rz*pull;
         // vortex mengelilingi kursor: tangensial = fwd x r
-        const vk=vortexK*fall*vary*sgn*inv;
+        const vk=vortexK*fall*vary*inv;
         ax+=(camFwd[1]*rz-camFwd[2]*ry)*vk;
         ay+=(camFwd[2]*rx-camFwd[0]*rz)*vk;
         az+=(camFwd[0]*ry-camFwd[1]*rx)*vk;
@@ -1811,13 +1843,13 @@ function initRoomStage(){
         const dk=0.5*w*intensity*fall*Math.sin(org[i*8+1]*2.3);
         ax+=camFwd[0]*dk; ay+=camFwd[1]*dk; az+=camFwd[2]*dk;
       }
-      if(stirNorm>0.02){
+      if(stirNorm>0.004){
         // adukan: pusaran + tarikan ke pusat logo = bola berputar
         const cx=pos[j]-LOGO.x, cy=pos[j+1]-LOGO.y, cz=pos[j+2]-LOGO.z;
         const dc=Math.hypot(cx,cy,cz)||1e-6;
         if(dc<Rc){
           const f0=1-(dc/Rc)*(dc/Rc), fallc=f0*f0, invc=1/dc;
-          const vk=centerVortexK*fallc*vary*sgn*invc;
+          const vk=centerVortexK*fallc*vary*invc;
           ax+=(camFwd[1]*cz-camFwd[2]*cy)*vk;
           ay+=(camFwd[2]*cx-camFwd[0]*cz)*vk;
           az+=(camFwd[0]*cy-camFwd[1]*cx)*vk;
@@ -1827,10 +1859,10 @@ function initRoomStage(){
       }
       if(ax||ay||az){
         const am=Math.hypot(ax,ay,az);
-        if(am>accelMax){ const k=accelMax/am; ax*=k; ay*=k; az*=k; }
+        if(am>0){ const k=softCap(am,accelMax)/am; ax*=k; ay*=k; az*=k; }
         vel[j]+=ax*dt; vel[j+1]+=ay*dt; vel[j+2]+=az*dt;
         const vm=Math.hypot(vel[j],vel[j+1],vel[j+2]);
-        if(vm>velMax){ const k=velMax/vm;
+        if(vm>0){ const k=softCap(vm,velMax)/vm;
           vel[j]*=k; vel[j+1]*=k; vel[j+2]*=k; }
       }
     }
@@ -1985,11 +2017,9 @@ function initRoomStage(){
     const center=Math.round(tgt*PART_COUNT)/PART_COUNT;
     const dist=center-tgt;
     if(Math.abs(dist)<=0.00035||Math.abs(dist)>24/360) return tgt;
-    let step=dist*(1-Math.exp(-dt*2.2));
-    const cap=0.0278*dt; // ~10 derajat/detik
-    step=Math.max(-cap,Math.min(cap,step));
-    const next=tgt+step;
-    return Math.abs(center-next)<0.00035?center:next;
+    const raw=dist*(1-Math.exp(-dt*2.2));
+    const cap=0.0278*dt; // ~10 derajat/detik, soft cap tanh
+    return tgt+softCap(raw,cap);
   }
   // Elemen reveal tiap part di-cache sekali: baris judul,
   // lead/stats, tiap item list. Count-up di-cache terpisah.
@@ -2024,10 +2054,10 @@ function initRoomStage(){
     for(let i=0;i<PART_COUNT;i++){
       const el=partEls[i];
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
-      const visible=w[i]>0.01;
+      const visible=w[i]>0.001;
       if(visible||partWasVisible[i]||dom===i){
-        el.style.opacity=w[i].toFixed(3);
-        el.style.transform="scale("+(0.996+0.004*w[i]).toFixed(4)+")";
+        el.style.opacity=w[i];
+        el.style.transform="scale("+(0.996+0.004*w[i])+")";
         el.style.visibility=visible?"visible":"hidden";
         el.classList.toggle("is-active",i===dom&&w[i]>0.6);
       }
@@ -2042,13 +2072,13 @@ function initRoomStage(){
             exit=1-smoother01(18+(1-f)*4,24+(1-f)*4,off);
             p=enter<exit?enter:exit;
           }
-          item.style.setProperty("--rv",p.toFixed(3));
+          item.style.setProperty("--rv",p);
           item.style.setProperty("--rv-x",
-            ((1-enter)*12-(1-exit)*16).toFixed(1)+"px");
+            ((1-enter)*12-(1-exit)*16)+"px");
           item.style.setProperty("--rv-y",
-            ((1-enter)*20-(1-exit)*26).toFixed(1)+"px");
+            ((1-enter)*20-(1-exit)*26)+"px");
           item.style.setProperty("--rv-skew",
-            ((1-enter)*-1.6+(1-exit)*1.2).toFixed(2)+"deg");
+            ((1-enter)*-1.6+(1-exit)*1.2)+"deg");
         }
         const counts=partCounts[i];
         for(let j=0;j<counts.length;j++){
@@ -2168,12 +2198,12 @@ function initRoomStage(){
         // ±75% butiran berhak berloncatan bergantian: tier kuat
         // (±8%, embara jauh), sedang (±22%), ringan (±45%);
         // inti diredam (0,45+0,55*freedom) agar tD tetap terbaca.
-        const hopTier=h3>0.92?0.09+0.07*h1
-          :h3>0.70?0.052+0.038*h1
-          :h3>0.25?0.026+0.032*h1:0;
-        org.push(h1*6.283,h2*6.283,0.50+1.05*h2,
-                 (0.021+0.030*h1)*freedom,
-                 hopTier*(0.45+0.55*freedom),0.16+0.24*h2,
+        const hopTier=h3>0.92?0.125+0.095*h1
+          :h3>0.70?0.072+0.052*h1
+          :h3>0.25?0.036+0.044*h1:0.014+0.020*h1;
+        org.push(h1*6.283,h2*6.283,0.38+0.72*h2,
+                 (0.036+0.052*h1)*(0.55+0.45*freedom),
+                 hopTier*(0.60+0.40*freedom),0.13+0.20*h2,
                  h2*Math.PI*2,freedom);
       });
     }
@@ -2186,7 +2216,7 @@ function initRoomStage(){
          col:new Float32Array(col),
          dot:new Float32Array(dot),
          posBuf:gl.createBuffer(), colBuf:gl.createBuffer(),
-         dotBuf:gl.createBuffer() };
+         dotBuf:gl.createBuffer(), phaseBuf:gl.createBuffer() };
     // Bukti terukur untuk verifikasi: hanya 2 warna, 0 campuran.
     window.__dptLogoParticles={n,green:greenCount,red:redCount,mixed:0,
       uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h,
@@ -2198,6 +2228,8 @@ function initRoomStage(){
     gl.bufferData(gl.ARRAY_BUFFER,pt.col,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.dot,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,pt.phase,gl.STATIC_DRAW);
   }
 
   function resize(force){
@@ -2232,7 +2264,36 @@ function initRoomStage(){
      Orbit hanya dari drag, roda mouse, panah keyboard. */
   function stepParticles(now,dt=1/60){
     if(!pt || reduced) return;
-    applyStirField(dt,now);
+    // Fisika substep tetap ~120Hz: frame drop tidak membuat
+    // lompatan integrasi; medan+spring dipecah langkah kecil.
+    const sub=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))), h=dt/sub;
+    for(let sIdx=0;sIdx<sub;sIdx++){
+      applyStirField(h,now);
+      if(pt.dispActive||stir.intensity>0){
+        pt.dispActive=true;
+        const springK=SPRING_K*(1-0.70*stir.intensity);
+        const disp=pt.disp, vel=pt.vel, dmax=LOGO.w*0.62, dsoft=LOGO.w*0.45;
+        let any=false;
+        for(let i=0;i<pt.n;i++){ const j=i*3;
+          if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
+          any=true;
+          for(let a=0;a<3;a++){
+            vel[j+a]+=(-springK*disp[j+a]-SPRING_C*vel[j+a])*h;
+            disp[j+a]+=vel[j+a]*h;
+          }
+          // dinding lunak asimtotik, bukan potongan keras di batas
+          const dm=Math.hypot(disp[j],disp[j+1],disp[j+2]);
+          if(dm>dsoft){ const mapped=dsoft+(dmax-dsoft)*
+              Math.tanh((dm-dsoft)/(dmax-dsoft)), k=mapped/dm;
+            disp[j]*=k; disp[j+1]*=k; disp[j+2]*=k; }
+          if(Math.abs(disp[j])<0.0002&&Math.abs(disp[j+1])<0.0002&&
+             Math.abs(disp[j+2])<0.0002&&Math.abs(vel[j])<0.002&&
+             Math.abs(vel[j+1])<0.002&&Math.abs(vel[j+2])<0.002)
+            disp[j]=disp[j+1]=disp[j+2]=vel[j]=vel[j+1]=vel[j+2]=0;
+        }
+        if(!any) pt.dispActive=false;
+      }
+    }
     const tS=now/1000;
     /* Massa granular empuk seperti butiran bean bag (styrofoam):
        bola-bola kecil berdesakan saling bergeser/berguling halus,
@@ -2244,9 +2305,9 @@ function initRoomStage(){
          (noise-like) dengan gerbang lambat yang memberi jeda;
        - ±75% titik berloncatan/embara bergantian mengikuti busur
          (tier kuat/sedang/ringan); tepi bebas, inti stabil. */
-    const squash=0.006*Math.sin(tS*0.62+0.8)+0.003*Math.sin(tS*1.13+2.4);
+    const squash=0.003*Math.sin(tS*0.62+0.8)+0.0015*Math.sin(tS*1.13+2.4);
     const breathX=(1+squash)*LOGO.scale, breathY=(1-squash*0.8)*LOGO.scale;
-    const tilt=0.008*Math.sin(tS*0.44+0.6)+0.004*Math.sin(tS*0.91+2.0);
+    const tilt=0.004*Math.sin(tS*0.44+0.6)+0.002*Math.sin(tS*0.91+2.0);
     const cosT=Math.cos(tilt), sinT=Math.sin(tilt);
     const floatY=0.0382*LOGO.h*logoFloatPhase(tS);
     const swayX=0.006*LOGO.scale*Math.sin(tS*0.29+1.1);
@@ -2259,7 +2320,7 @@ function initRoomStage(){
       let ly=(hx*sinT+hy*cosT)*breathY;
       let lz=local[j+2]*sc;
       const p1=org[oi], p2=org[oi+1], f=org[oi+2];
-      const gate=0.30+0.70*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p1),2);
+      const gate=0.45+0.55*Math.pow(0.5+0.5*Math.sin(tS*f*0.53+p1),2);
       const amp=org[oi+3]*sc*gate;
       lx+=amp*(0.62*Math.sin(tS*f+p1)+0.38*Math.sin(tS*f*2.31+p2*1.3));
       ly+=amp*(0.55*Math.sin(tS*f*1.37+p2)+0.45*Math.sin(tS*f*0.71+p1*2.1))
@@ -2267,7 +2328,7 @@ function initRoomStage(){
       lz+=amp*0.85*(0.60*Math.sin(tS*f*0.61+p1*1.7)
                     +0.40*Math.sin(tS*f*1.91+p2*0.7));
       // berguling halus menempel tetangga: orbit lingkaran kecil
-      const rollA=tS*f*2.9+p2*2.7, rollR=amp*0.45;
+      const rollA=tS*f*1.9+p2*2.7, rollR=amp*0.45;
       lx+=Math.cos(rollA)*rollR; ly+=Math.sin(rollA)*rollR*0.8;
       const wAmp=org[oi+4];
       if(wAmp){
@@ -2276,7 +2337,7 @@ function initRoomStage(){
         // naik busur empuk lalu pulang lembut ke home
         const w=Math.pow(Math.max(0,Math.sin(tS*org[oi+5]*6.283+p1)),2.5);
         if(w>0.001){
-          const a=org[oi+6]+0.7*Math.sin(tS*0.13+p2), wa=wAmp*sc*w;
+          const a=org[oi+6]+tS*(0.04+0.10*((p2*0.37)%1))+0.9*Math.sin(tS*0.11+p2), wa=wAmp*sc*w;
           lx+=Math.cos(a)*wa;
           ly+=Math.sin(a)*wa*0.8+Math.sin(w*Math.PI)*wAmp*sc*0.55;
           lz+=Math.sin(a*1.7+p2)*wa*0.55;
@@ -2285,14 +2346,18 @@ function initRoomStage(){
       // geseran granular menjalar melintasi glyph (panjang gelombang
       // pendek = kelompok butiran), tepi lebih bebas, inti tenang
       const free=org[oi+7];
-      const wave=Math.sin(hx*5.4+hy*6.6-tS*1.35);
-      lx+=wave*0.008*sc*(0.4+0.6*free);
-      ly+=Math.cos(hx*4.6-hy*5.8-tS*1.12)*0.007*sc*(0.4+0.6*free);
-      lz+=Math.sin(hx*4.2+hy*5.2-tS*1.15+p1*0.15)*0.011*sc*(0.4+0.6*free);
+      const wave=Math.sin(hx*5.4+hy*6.6-tS*0.9);
+      lx+=wave*0.003*sc*(0.4+0.6*free);
+      ly+=Math.cos(hx*4.6-hy*5.8-tS*0.78)*0.0025*sc*(0.4+0.6*free);
+      lz+=Math.sin(hx*4.2+hy*5.2-tS*0.8+p1*0.15)*0.004*sc*(0.4+0.6*free);
+      // formasi longgar bernapas: tiap butiran mengembang/
+      // menyusut dari pusat dengan fase sendiri
+      const br=0.012*Math.sin(tS*(0.35+0.30*((p1*0.29)%1))+p1*2.0);
+      lx+=hx*sc*br; ly+=hy*sc*br;
       // longsoran granular sesekali: kelompok butiran merosot
       // miring pelan lalu kembali, seperti isi bean bag bergeser
       const slump=Math.pow(Math.max(0,Math.sin(hx*1.9-tS*0.23+Math.sin(hy*2.3))),6);
-      lx+=slump*0.010*sc*free; ly-=slump*0.008*sc*free;
+      lx+=slump*0.0035*sc*free; ly-=slump*0.003*sc*free;
       pos[j]  =LOGO.x+swayX+lx;
       pos[j+1]=LOGO.y+floatY+ly;
       pos[j+2]=LOGO.z+lz;
@@ -2300,24 +2365,8 @@ function initRoomStage(){
       // empuk membentuk tD; selama diacak spring diperlemah agar
       // tarikan/adukan jauh terasa, displacement dibatasi 62%
       // lebar logo agar massa tidak meledak hilang
-      const disp=pt.disp, vel=pt.vel;
-      if(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2]){
-        const springK=SPRING_K*(1-0.55*stir.intensity);
-        for(let a=0;a<3;a++){
-          vel[j+a]+=(-springK*disp[j+a]-SPRING_C*vel[j+a])*dt;
-          disp[j+a]+=vel[j+a]*dt;
-        }
-        const dm=Math.hypot(disp[j],disp[j+1],disp[j+2]),
-              dmax=LOGO.w*0.62;
-        if(dm>dmax){ const k=dmax/dm;
-          disp[j]*=k; disp[j+1]*=k; disp[j+2]*=k; }
-        pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
-        if(Math.abs(disp[j])<0.0004&&Math.abs(disp[j+1])<0.0004&&
-           Math.abs(disp[j+2])<0.0004&&Math.abs(vel[j])<0.004&&
-           Math.abs(vel[j+1])<0.004&&Math.abs(vel[j+2])<0.004){
-          disp[j]=disp[j+1]=disp[j+2]=vel[j]=vel[j+1]=vel[j+2]=0;
-        }
-      }
+      const disp=pt.disp;
+      pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
     }
   }
 
@@ -2401,7 +2450,7 @@ function initRoomStage(){
     for(let i=0;i<3;i++){
       const d=duckCfg[i];
       const a=d.c+Math.sin(nowS*d.sp+d.ph)*d.amp;
-      const swim=Math.cos(nowS*d.sp+d.ph)>=0?1:-1;
+      const swim=Math.tanh(Math.cos(nowS*d.sp+d.ph)*2.5); // balik arah bebek mengalir
       const x=Math.sin(a)*d.r, z=-Math.cos(a)*d.r;
       const y=-0.85+0.10+Math.sin(nowS*0.9+i*2.1)*0.015;
       const pp=project(x,y,z); if(!pp) continue;
@@ -2455,9 +2504,10 @@ function initRoomStage(){
                    0.0098*Math.pow(LOGO.scale,0.65));
       gl.uniform1f(P.uCamDist,dist);
       gl.uniform1f(P.uH,canvas.height);
-      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot;
+      gl.uniform1f(P.uTime,nowS);
+      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot, pPhase=P.aPhase;
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
-      gl.enableVertexAttribArray(pDot);
+      gl.enableVertexAttribArray(pDot); gl.enableVertexAttribArray(pPhase);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
       // bufferSubData: alokasi GPU sekali di buildParticles,
       // per frame hanya isi yang diperbarui
@@ -2467,6 +2517,8 @@ function initRoomStage(){
       gl.vertexAttribPointer(pCol,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
       gl.vertexAttribPointer(pDot,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
+      gl.vertexAttribPointer(pPhase,1,gl.FLOAT,false,0,0);
       // OKLUSI BENAR: depth test + depth write menyala, jadi titik
       // terdekat kamera menutupi yang jauh apa pun urutan gambarnya.
       // (Dulu depthMask(false): semua lapis tercampur alpha dan sisi
@@ -2479,7 +2531,7 @@ function initRoomStage(){
       gl.drawArrays(gl.POINTS,0,pt.n);
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
-      gl.disableVertexAttribArray(pDot);
+      gl.disableVertexAttribArray(pDot); gl.disableVertexAttribArray(pPhase);
     }
   }
 
@@ -2506,7 +2558,7 @@ function initRoomStage(){
     lastOrbitInputAt=performance.now();
     target+=d;
     if(Number.isFinite(leadMax))
-      target=Math.max(current-leadMax,Math.min(current+leadMax,target));
+      target=current+softCap(target-current,leadMax);
     target=clampOrbitTarget(target); // mentok di bab 1 / bab 6 Konsultasi
     requestTick();
   };
@@ -2516,7 +2568,7 @@ function initRoomStage(){
   const wheelPx=e=>{
     const unit=e.deltaMode===1?32:e.deltaMode===2?320:1;
     const px=(e.deltaY+e.deltaX)*unit;
-    return Math.max(-WHEEL_EVENT_MAX_PX,Math.min(WHEEL_EVENT_MAX_PX,px));
+    return softCap(px,WHEEL_EVENT_MAX_PX);
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
@@ -2553,7 +2605,7 @@ function initRoomStage(){
   };
   stage.addEventListener("pointerup",endDrag);
   stage.addEventListener("pointercancel",endDrag);
-  stage.addEventListener("pointerleave",()=>{ lastPointer=null; stir.active=false; });
+  stage.addEventListener("pointerleave",()=>{ lastPointer=null; stir.lastMove=Math.min(stir.lastMove,performance.now()-50); });
   addEventListener("keydown",e=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if(e.key==="ArrowLeft") orbitBy(-1/30);
@@ -2572,15 +2624,15 @@ function initRoomStage(){
     // Partikel/rumput tidak pernah dikurangi; yang menyesuaikan
     // hanya resolusi render, itu pun sementara saat terbukti berat.
     if(rawDt>0.004 && rawDt<0.10 && now>adaptiveWarmUntil){
-      frameEma=frameEma*0.95+(rawDt*1000)*0.05;
+      frameEma=dampF(frameEma,rawDt*1000,3,rawDt);
       if(++frameCount>=120){
         frameCount=0;
         if(frameEma>24 && renderScale>0.72){
-          renderScale=Math.max(0.72,renderScale-0.14);
+          renderScale=Math.max(0.72,renderScale-0.07);
           sizeDirty=true; resize(true);
           adaptiveWarmUntil=now+1500; // beri waktu menilai skala baru
         }else if(frameEma<18.5 && renderScale<1){
-          renderScale=Math.min(1,renderScale+0.10);
+          renderScale=Math.min(1,renderScale+0.05);
           sizeDirty=true; resize(true);
           adaptiveWarmUntil=now+1500;
         }
@@ -2601,25 +2653,31 @@ function initRoomStage(){
     // target merayap ke pusat agar teks opacity penuh terbaca.
     target=magneticSettleTarget(target,current,dt,
       now-lastOrbitInputAt,dragX!==null);
-    const err=target-current;
-    const maxVel=dragX!==null?0.065:0.035; // drag 23,4, roda/panah 12,6 derajat/detik
-    const wantVel=Math.max(-maxVel,Math.min(maxVel,err*2.0));
+    // Servo lunak: semua batas tanh/damping eksponensial dan
+    // integrasi substep, jadi akselerasi mengalir kontinu
+    // seperti air, tanpa sudut piecewise clamp yang terasa kaku.
+    const maxVel=dragX!==null?0.065:0.035;
     const maxAcc=dragX!==null?0.15:0.085;
-    const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*4.0));
-    const maxJerk=0.28; // putaran/detik^3
-    orbitAcc+=Math.max(-maxJerk*dt,Math.min(maxJerk*dt,wantAcc-orbitAcc));
-    orbitVel+=orbitAcc*dt;
-    current+=orbitVel*dt;
-    if(current<ORBIT_MIN){ current=ORBIT_MIN;
-      if(orbitVel<0) orbitVel=0; }
-    if(current>ORBIT_MAX){ current=ORBIT_MAX;
-      if(orbitVel>0) orbitVel=0; }
+    const sub=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))), h=dt/sub;
+    for(let sIdx=0;sIdx<sub;sIdx++){
+      const err=target-current;
+      const wantVel=softCap(err*1.8,maxVel*0.92);
+      const wantAcc=softCap((wantVel-orbitVel)*3.2,maxAcc);
+      orbitAcc=dampF(orbitAcc,wantAcc,3.0,h);
+      orbitVel+=orbitAcc*h;
+      current+=orbitVel*h;
+      if(current<ORBIT_MIN){ current=ORBIT_MIN;
+        if(orbitVel<0) orbitVel*=Math.exp(-h*8); }
+      if(current>ORBIT_MAX){ current=ORBIT_MAX;
+        if(orbitVel>0) orbitVel*=Math.exp(-h*8); }
+    }
     if(Math.abs(target-current)<.00015 && Math.abs(orbitVel)<.002){
-      current=target; orbitVel=0; orbitAcc=0;
+      current=dampF(current,target,7,dt);
+      orbitVel*=Math.exp(-dt*7); orbitAcc*=Math.exp(-dt*7);
     }
     // banking horizon mengejar kecepatan sudut dengan damping halus
-    const bankTarget=Math.max(-0.022,Math.min(0.022,-orbitVel*0.28));
-    bank+=(bankTarget-bank)*(1-Math.exp(-dt*1.7));
+    const bankTarget=softCap(-orbitVel*0.28,0.022);
+    bank=dampF(bank,bankTarget,1.7,dt);
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);

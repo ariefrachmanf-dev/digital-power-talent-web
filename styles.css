@@ -615,7 +615,7 @@ body.entered .hero-card{opacity:1;transform:none}
 .loader-in{position:absolute;inset:0;height:100dvh}
 .loader-center{transform:none}
 /* isi bar loading harus benar-benar memanjang mengikuti persen */
-.loader-bar span{display:block;height:100%;width:0;background:#fff;transition:width .12s linear}
+.loader-bar span{display:block;height:100%;width:0;background:#fff;transition:width .45s cubic-bezier(.22,1,.36,1)}
 
 /* glyph partikel logo tD hidup mandiri; kursor native, tanpa efek ikut kursor */
 #world{transform:scale(1.045);will-change:transform}
@@ -1615,7 +1615,7 @@ body.panel-open .scene-intro{opacity:0;pointer-events:none}
   transform:translate(var(--rv-x,0px),
     calc((1 - var(--rv,1))*112% + var(--rv-y,0px)*var(--rise-scale)*.35))
     skewY(var(--rv-skew,0deg));
-  filter:blur(calc((1 - var(--rv,1))*3.5px*var(--blur-scale)))}
+  filter:blur(calc((1 - var(--rv,1))*2.2px*var(--blur-scale)))}
 /* isi, list, stats: stagger naik + geser arah putaran + scale kecil */
 .scene-intro-lead,.scene-intro-stats,.scene-intro-services li{
   opacity:var(--rv,1);will-change:transform,opacity;
@@ -1623,9 +1623,9 @@ body.panel-open .scene-intro{opacity:0;pointer-events:none}
     skewY(var(--rv-skew,0deg))
     scale(calc(.992 + .008*var(--rv,1)))}
 .scene-intro-lead{letter-spacing:calc((1 - var(--rv,1))*.012em);
-  filter:blur(calc((1 - var(--rv,1))*2px*var(--blur-scale)))}
+  filter:blur(calc((1 - var(--rv,1))*1.4px*var(--blur-scale)))}
 .scene-intro-stats,.scene-intro-services li{
-  filter:blur(calc((1 - var(--rv,1))*1.5px*var(--blur-scale)))}
+  filter:blur(calc((1 - var(--rv,1))*1px*var(--blur-scale)))}
 .scene-intro-stats strong{font-variant-numeric:tabular-nums}@media(max-width:820px){
   .scene-intro{--blur-scale:.4;--rise-scale:.55}}
 @media(prefers-reduced-motion:reduce){
