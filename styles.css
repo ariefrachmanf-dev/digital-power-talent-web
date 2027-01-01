@@ -976,3 +976,15 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 .room-frame{object-fit:cover;object-position:center;transform:none;filter:none;opacity:1}
 body.entered main{animation:roomEnterJernih .95s var(--ease) both}
 @keyframes roomEnterJernih{from{opacity:0}to{opacity:1}}
+
+/* ===== orbitstabil: anti-kelipan, satu pemilik teks, logo terbaca ===== */
+.room-render{background:#04120b}
+.room-frame{visibility:hidden}
+.room-frame.is-front{visibility:visible}
+/* teks ruangan: satu node, diam di tempat (opacity saja), bayangan tipis
+   agar tidak berbayang dobel saat frame berganti di belakangnya */
+.room-copy{transform:none}
+.room-copy p{text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.room-copy h2{text-shadow:0 1px 12px rgba(0,0,0,.55)}
+.room-welcome h1{text-shadow:0 1px 14px rgba(0,0,0,.6)}
+.room-welcome-sub{text-shadow:0 1px 10px rgba(0,0,0,.55)}

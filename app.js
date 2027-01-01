@@ -127,7 +127,8 @@ function viewHome(){
   <section class="hero hero-night room-stage">
    <div class="hero-sticky">
     <div class="room-render" aria-hidden="true">
-      <img class="room-frame" src="assets/ruang3d/orbit-00.webp" alt="" decoding="async" fetchpriority="high">
+      <img class="room-frame is-front" src="assets/ruang3d/orbit-00.webp" alt="" decoding="sync" fetchpriority="high">
+      <img class="room-frame" alt="" decoding="async" aria-hidden="true">
       <div class="room-vignette"></div>
     </div>
     <div class="hero-glyph" aria-hidden="true">
@@ -135,7 +136,7 @@ function viewHome(){
     </div>
     <div class="room-welcome">
       <h1>Selamat datang di<br>Digital Power Talent</h1>
-      <p class="room-welcome-sub">Ruang bertumbuh untuk amanah, data, dan dampak.</p>
+      <p class="room-welcome-sub">Digital fundraising, marketing, dan IT solutions.</p>
     </div>
     <div class="room-copy" aria-hidden="true"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
     <p class="room-scroll-cue" aria-hidden="true"><span></span>Gulir untuk mengitari logo</p>
@@ -663,20 +664,15 @@ function initHeroParticles(){
     const raw=[];
     for(let y=0;y<sh;y++) for(let x=0;x<sw;x++){
       const i=(y*sw+x)*4, a=data[i+3];
-      if(a>42) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
+      if(a>90) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
     }
     if(raw.length<80) return false;
-    const target = innerWidth<680 ? 860 : 1500;
+    const target = innerWidth<680 ? 1500 : 2600;
     const step = Math.max(1, Math.floor(raw.length/target));
     points=[];
     for(let i=0;i<raw.length;i+=step){
       const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
-      points.push({hx:p.x+(Math.random()-.5)/sw,hy:p.y+(Math.random()-.5)/sh,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.34,red,core:Math.random()<.72,size:1.35+Math.random()*2.7,phase:Math.random()*Math.PI*2,alpha:.72+p.a*.28});
-    }
-    const haloN = innerWidth<680 ? 90 : 170;
-    for(let i=0;i<haloN;i++){
-      const p=raw[Math.floor(Math.random()*raw.length)], ang=Math.random()*Math.PI*2, d=.025+Math.random()*.105;
-      points.push({hx:p.x+Math.cos(ang)*d,hy:p.y+Math.sin(ang)*d*.78,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.5,red:p.r>p.g*1.18,core:false,halo:true,size:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2,alpha:.16+Math.random()*.3});
+      points.push({hx:p.x,hy:p.y,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.24,red,core:true,size:1.05+Math.random()*.95,alpha:.88+p.a*.12});
     }
     return true;
   }
@@ -723,14 +719,13 @@ function initHeroParticles(){
     }
     // Proyeksi datar tetap: kedalaman z hanya memberi ukuran/alpha statis,
     // tanpa rotasi yaw/pitch apa pun.
-    const projected=points.map(p=>{
-      const persp=1/(1+p.z*.55);
-      return {sx:ox+(p.hx+p.dx)*scale*persp,sy:oy+(p.hy+p.dy)*scale*.78*persp,z:p.z,p,persp};
-    }).sort((a,b)=>b.z-a.z);
+    // Tanpa proyeksi perspektif: z tidak menggeser titik dari bentuk logo,
+    // hanya memberi variasi ukuran/alpha statis yang sangat kecil.
+    const projected=points.map(p=>({sx:ox+(p.hx+p.dx)*scale,sy:oy+(p.hy+p.dy)*scale*.78,z:p.z,p})).sort((a,b)=>b.z-a.z);
     for(const q of projected){
       const p=q.p;
-      const depth=clamp(1-q.z*.85,.45,1.25);
-      const r=Math.max(.55,p.size*q.persp*(p.core?1:.72));
+      const depth=clamp(1-q.z*.5,.82,1);
+      const r=Math.max(.7,p.size*(1+q.z*.35));
       ctx.globalAlpha=clamp(p.alpha*depth,0,1);
       ctx.fillStyle=p.red ? (p.core?"#ff6a5e":"#e23b32") : (p.core ? "#54e39a" : "#c9f7dc");
       ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
@@ -793,48 +788,99 @@ function initRoomScroll(){
   const stage = document.querySelector(".room-stage");
   roomProgressValue = 0;
   if(!stage) return;
-  const img = stage.querySelector(".room-frame");
+  const buffers = [...stage.querySelectorAll(".room-frame")];
   const clamp01 = v => Math.max(0, Math.min(1, v));
   const src = i => `assets/ruang3d/orbit-${String(i).padStart(2,"0")}.webp`;
   const loaded = new Array(ROOM_FRAMES).fill(false);
-  const imgs = new Array(ROOM_FRAMES).fill(null);
+  const loading = new Array(ROOM_FRAMES).fill(false);
   let destroyed = false;
-  function loadFrame(i){
-    if(imgs[i] || destroyed) return;
-    const im = new Image(); imgs[i] = im;
-    im.decoding = "async";
-    im.onload = ()=>{
-      const done = ()=>{ loaded[i]=true; apply(current,true); };
-      if(im.decode) im.decode().then(done).catch(done); else done();
-    };
-    im.onerror = ()=>{ loaded[i]=false; };
-    im.src = src(i);
-  }
-  function nearestLoaded(i){
-    if(loaded[i]) return i;
-    for(let d=1; d<ROOM_FRAMES; d++){
-      if(i-d>=0 && loaded[i-d]) return i-d;
-      if(i+d<ROOM_FRAMES && loaded[i+d]) return i+d;
-    }
-    return -1;
-  }
   let current = 0, target = 0, raf = null, visible = true, last = performance.now();
-  let shown = -1;
-  function apply(rawP, force){
-    // easing sangat lembut di ujung perjalanan, tanpa mempercepat tengah secara berarti
+  let front = 0, shown = 0, pending = -1, wantFrame = 0;
+  // Progres preload dibaca loader: tombol Masuk menunggu frame siap
+  // (dengan batas waktu pengaman di loader agar tidak terkunci selamanya).
+  const loadState = {done:0, total:ROOM_FRAMES};
+  window.__dptRoomFrames = loadState;
+
+  /* Double-buffer anti-kelipan: frame baru dimuat+di-decode di buffer
+     belakang yang tersembunyi; buffer depan (frame lama) tetap tampil
+     utuh sampai buffer belakang benar-benar siap, lalu swap visibility
+     instan dalam satu rAF. Tidak ada crossfade, tidak ada img kosong/
+     hitam, tidak ada reset src pada frame yang sedang tampil. */
+  function showFrame(i){
+    if(destroyed || buffers.length<2 || i===shown || pending===i) return;
+    pending = i;
+    const back = buffers[1-front];
+    back.src = src(i);
+    const ready = ()=>{
+      if(destroyed || pending!==i) return;
+      if(Math.abs(i-wantFrame) > 2){ pending=-1; if(loaded[wantFrame]) showFrame(wantFrame); return; }
+      requestAnimationFrame(()=>{
+        if(destroyed || pending!==i) return;
+        back.classList.add("is-front");
+        buffers[front].classList.remove("is-front");
+        front = 1-front; shown = i; pending = -1;
+        stage.classList.add("room-render-ready");
+        if(wantFrame!==shown && loaded[wantFrame]) showFrame(wantFrame);
+      });
+    };
+    if(back.decode) back.decode().then(ready).catch(()=>{ if(back.complete && back.naturalWidth) ready(); else if(pending===i) pending=-1; });
+    else if(back.complete && back.naturalWidth) ready();
+  }
+
+  /* Preload SEMUA 92 frame sejak halaman dimuat (selama loader tampil),
+     konkurensi terbatas. Objek Image preload dilepas sesudah selesai
+     agar bitmap ter-decode tidak menumpuk di memori; yang ditahan hanya
+     cache jaringan + dua buffer tampil. */
+  const queue = [];
+  for(let i=1;i<ROOM_FRAMES;i++) queue.push(i);
+  let inFlight = 0;
+  function pump(){
+    while(!destroyed && inFlight<6 && queue.length){
+      const i = queue.shift();
+      if(loaded[i] || loading[i]) continue;
+      loading[i] = true; inFlight++;
+      const im = new Image();
+      im.decoding = "async";
+      im.onload = ()=>{
+        inFlight--; loading[i]=false; loaded[i]=true; loadState.done++;
+        if(i===wantFrame) showFrame(i);
+        pump();
+      };
+      im.onerror = ()=>{
+        inFlight--; loading[i]=false; loadState.done++;
+        pump();
+      };
+      im.src = src(i);
+    }
+  }
+  function prioritize(i){
+    if(loaded[i] || loading[i]) return;
+    const at = queue.indexOf(i);
+    if(at>0){ queue.splice(at,1); queue.unshift(i); }
+    pump();
+  }
+  // Frame awal dihitung siap hanya sesudah benar-benar termuat.
+  const markFirst = ()=>{ if(!loaded[0]){ loaded[0]=true; loadState.done++; } };
+  if(buffers[0] && buffers[0].complete && buffers[0].naturalWidth) markFirst();
+  else if(buffers[0]){ buffers[0].addEventListener("load", markFirst, {once:true});
+    buffers[0].addEventListener("error", markFirst, {once:true}); }
+  else markFirst();
+  pump();
+
+  function apply(rawP){
     const p = rawP + .18*((rawP*rawP*(3-2*rawP)) - rawP);
     roomProgressValue = p;
     stage.style.setProperty("--room-progress", p.toFixed(4));
     stage.classList.toggle("room-entered", p > .3);
     stage.classList.toggle("room-deep", p > .72);
-    if(!img) return;
-    // Satu frame terdekat saja, swap langsung tanpa blend/crossfade antarframe
-    // (blend dua frame = berbayang/blur dan bikin pusing).
-    const want = Math.round(p*(ROOM_FRAMES-1));
-    const a = nearestLoaded(want);
-    if(a>=0 && (force || a!==shown)){ img.src = src(a); shown=a; }
-    stage.classList.toggle("room-render-ready", a>=0);
-    queueAround(want);
+    // Hanya frame target persis yang boleh tampil; bila belum siap,
+    // frame lama ditahan (tidak melompat ke frame terdekat yang
+    // menyebabkan kelipan maju-mundur).
+    wantFrame = Math.round(p*(ROOM_FRAMES-1));
+    if(wantFrame!==shown){
+      if(loaded[wantFrame]) showFrame(wantFrame);
+      else prioritize(wantFrame);
+    }
   }
   function readTarget(){
     const rect = stage.getBoundingClientRect();
@@ -846,9 +892,6 @@ function initRoomScroll(){
     if(destroyed || !visible || document.hidden) return;
     const dt = Math.min(.05, Math.max(.001,(now-last)/1000)); last = now;
     readTarget();
-    // Damping lembut + batas kecepatan sudut: orbit efektif ±169°, jadi
-    // 0,20 progress/detik ≈ 34°/detik maksimum. Scroll cepat tidak melompat,
-    // arah tetap mengikuti scroll dan berhenti dengan inersia halus.
     const k = 1 - Math.exp(-dt*3.2);
     let step = (target-current)*k;
     const maxStep = .20*dt;
@@ -863,30 +906,11 @@ function initRoomScroll(){
     last = performance.now();
     raf = requestAnimationFrame(tick);
   }
-  // preload/decode bertahap prioritas sekitar progress: kunci dulu, lalu
-  // melebar dari posisi scroll sekarang saat idle — tidak memblokir Masuk.
-  [0,12,24,36,46,60,72,84,91].forEach(loadFrame);
-  let fillScheduled = false;
-  function queueAround(center){
-    if(reduced || destroyed || fillScheduled) return;
-    fillScheduled = true;
-    (window.requestIdleCallback || (cb=>setTimeout(cb,160)))(()=>{
-      fillScheduled = false;
-      if(destroyed) return;
-      let n = 0;
-      for(let d=0; d<ROOM_FRAMES && n<6; d++){
-        for(const i of [center-d, center+d]){
-          if(i>=0 && i<ROOM_FRAMES && !imgs[i] && n<6){ loadFrame(i); n++; }
-        }
-      }
-    });
-  }
-  if(reduced) loadFrame(46);
   readTarget(); current = reduced ? 0 : target;
-  apply(reduced ? 0 : current, true);
+  apply(reduced ? 0 : current);
   if(reduced){
-    // fallback frame tengah statis di belakang hero
-    const iv = setInterval(()=>{ if(loaded[46]){ apply(.5, true); clearInterval(iv); } }, 200);
+    prioritize(46);
+    const iv = setInterval(()=>{ if(loaded[46]){ wantFrame=46; showFrame(46); clearInterval(iv); } }, 200);
     setTimeout(()=>clearInterval(iv), 6000);
     roomScrollCleanup = ()=>{ destroyed=true; clearInterval(iv); roomProgressValue=0; };
     return;
@@ -943,13 +967,21 @@ function initRoomScroll(){
   }, {passive:true});
   if(reduced){ ready(); return; }
   let p = 0;
+  const startedAt = performance.now();
   const iv = setInterval(() => {
     p = Math.min(100, p + Math.random()*11 + 4);
-    const shown = Math.floor(p);
-    fill.style.width = p + "%";
-    pct.textContent = String(shown).padStart(3,"0") + "%";
-    bar.setAttribute("aria-valuenow", String(shown));
-    if(p >= 100){ clearInterval(iv); setTimeout(ready, 220); }
+    // Bar mengikuti kesiapan frame ruangan yang sebenarnya: Masuk baru
+    // muncul sesudah 92 frame ter-preload, kecuali lewat 8 detik
+    // (frame lama tetap ditahan saat scroll, jadi tetap aman).
+    const st = window.__dptRoomFrames;
+    const real = st ? st.done/st.total : 1;
+    const timedOut = performance.now()-startedAt > 8000;
+    const display = timedOut ? p : Math.min(p, 6 + real*94);
+    const shownPct = Math.floor(display);
+    fill.style.width = display + "%";
+    pct.textContent = String(shownPct).padStart(3,"0") + "%";
+    bar.setAttribute("aria-valuenow", String(shownPct));
+    if(p >= 100 && (real >= 1 || timedOut)){ clearInterval(iv); setTimeout(ready, 220); }
   }, 130);
 })();
 
