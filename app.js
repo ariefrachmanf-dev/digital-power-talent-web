@@ -1409,6 +1409,84 @@ function initRoomStage(){
     bankMaxDeg:0.022*180/Math.PI,
     golden:{frontLogoXPct:61.8,backLogoXPct:38.2,frontHeadroomPct:38.2}};
 
+  /* ===== enam part tulisan dalam satu putaran 360 derajat =====
+     Satu scene dibatasi tepat satu putaran: 6 part x 60 derajat,
+     pusat part di 0/60/120/180/240/300 derajat, batas part di
+     30/90/150/210/270/330. Bobot part penuh di +-18 derajat dari
+     pusatnya lalu crossfade halus sampai nol di +-42 derajat,
+     jadi di batas part dua bab berbaur 50/50 tanpa lompatan.
+     Teks selalu di zona golden berlawanan logo: logo kanan
+     (61,8%) teks kiri, logo kiri (38,2%) teks kanan. Saat logo
+     melewati tengah layar teks meluncur ke sisi seberang sambil
+     memudar (dip di |logoX| kecil) sehingga tidak pernah
+     menutupi logo di sudut mana pun. Berhenti orbit = berhenti
+     di part itu; tidak ada autoplay. */
+  const PART_COUNT=6, PART_DEG=360/PART_COUNT;
+  const partIntro=document.getElementById("sceneIntro");
+  const partEls=partIntro?[...partIntro.querySelectorAll(".scene-part")]:[];
+  const partNav=document.getElementById("scenePartNav");
+  const partBtns=partNav?[...partNav.querySelectorAll("[data-gopart]")]:[];
+  const smooth01=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
+    return t*t*(3-2*t); };
+  let partDominant=-1, partSideRight=false;
+  function partWeights(deg){
+    const w=[];
+    for(let i=0;i<PART_COUNT;i++){
+      let d=Math.abs(deg-i*PART_DEG); d=Math.min(d,360-d);
+      w.push(1-smooth01(18,42,d));
+    }
+    return w;
+  }
+  function updateParts(phase){
+    if(!partIntro||!partEls.length) return;
+    const deg=(((phase%1)+1)%1)*360;
+    const w=partWeights(deg);
+    let dom=0; for(let i=1;i<PART_COUNT;i++) if(w[i]>w[dom]) dom=i;
+    partEls.forEach((el,i)=>{
+      let off=deg-i*PART_DEG; off=((off+540)%360)-180;
+      el.style.opacity=w[i].toFixed(3);
+      el.style.transform=`translateY(${(Math.max(-30,Math.min(30,off))*0.45).toFixed(1)}px)`;
+      el.style.visibility=w[i]<=0.01?"hidden":"visible";
+      el.classList.toggle("is-active",i===dom&&w[i]>0.6);
+    });
+    if(dom!==partDominant){
+      partDominant=dom;
+      partEls.forEach((el,i)=>{ el.setAttribute("aria-hidden",i===dom?"false":"true");
+        if("inert" in el) el.inert=i!==dom; });
+      partBtns.forEach((b,i)=>{
+        b.classList.toggle("active",i===dom);
+        if(i===dom) b.setAttribute("aria-current","true");
+        else b.removeAttribute("aria-current");
+      });
+      partIntro.dataset.part=String(dom+1);
+    }
+    partBtns.forEach((b,i)=>b.style.setProperty("--part-w",w[i].toFixed(3)));
+    // Sisi teks berlawanan logo. Saat logo melewati tengah
+    // (104/284 derajat) teks memudar di tempat, berpindah sisi
+    // saat hampir tak terlihat, lalu muncul lagi di seberang:
+    // zona teks tidak pernah menyeberangi kotak logo, celah
+    // horizontal ke tepi logo selalu positif di semua sudut.
+    const logoX=shotAt(phase).logoX;
+    const shift=logoX<0?1:0; // 0=kiri,1=kanan
+    partIntro.style.setProperty("--part-shift",String(shift));
+    partIntro.style.setProperty("--part-fade",
+      (0.05+0.95*smooth01(0.012,0.075,Math.abs(logoX))).toFixed(3));
+    if(shift>0.62&&!partSideRight){ partSideRight=true;
+      partIntro.classList.add("is-right"); }
+    else if(shift<0.38&&partSideRight){ partSideRight=false;
+      partIntro.classList.remove("is-right"); }
+  }
+  function goPart(i){
+    const base=i/PART_COUNT;
+    const dest=base+Math.round(target-base); // putaran terdekat, arah terpendek
+    if(reduced){ current=target=dest; updateParts(current); if(glReady) draw(); return; }
+    target=dest; requestTick();
+  }
+  partBtns.forEach(b=>b.addEventListener("click",()=>goPart(+b.dataset.gopart)));
+  window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:partWeights,
+    ranges:[[330,30],[30,90],[90,150],[150,210],[210,270],[270,330]],
+    goPart,update:updateParts};
+
   function buildParticles(img){
     const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -1873,6 +1951,7 @@ function initRoomStage(){
     const bankTarget=Math.max(-0.022,Math.min(0.022,-orbitVel*0.28));
     bank+=(bankTarget-bank)*(1-Math.exp(-dt*1.7));
     applyStage(current);
+    updateParts(current);
     stepParticles(dt,now);
     draw();
     if(current!==target || pointer) raf=requestAnimationFrame(tick);
@@ -1902,7 +1981,7 @@ function initRoomStage(){
     if(destroyed) return;
     glReady=true;
     stage.classList.add("gl-ready");
-    current=0; target=0; applyStage(current);
+    current=0; target=0; applyStage(current); updateParts(current);
     draw();
     if(reduced) return; // statis: satu frame depan, tanpa orbit scroll
     const io=new IntersectionObserver(en=>{ visible=en[0].isIntersecting; requestTick(); },{threshold:0});

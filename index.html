@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101perkenalangolden">
+<link rel="stylesheet" href="styles.css?v=20270101enampart">
 </head>
 <body>
 <div id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
@@ -83,21 +83,84 @@
     <div class="hero-glyph" aria-hidden="true">
       <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
     </div>
-    <div class="scene-intro">
-      <p class="scene-intro-kicker">PT. Digital Power Talent</p>
-      <h1>Mitra transformasi digital untuk organisasi yang bertumbuh.</h1>
-      <p class="scene-intro-lead">Kami membantu yayasan, organisasi sosial, lembaga, dan bisnis bertumbuh tertata lewat fundraising, marketing, dan solusi IT yang amanah dan terukur.</p>
-      <ul class="scene-intro-services">
-        <li><span>01</span>Digital Fundraising</li>
-        <li><span>02</span>Digital Marketing</li>
-        <li><span>03</span>Konsultasi &amp; IT Solutions</li>
-      </ul>
-      <p class="scene-intro-stats"><strong>50+</strong> Klien &amp; Mitra <i aria-hidden="true"></i> <strong>120+</strong> Proyek Selesai</p>
-      <div class="scene-intro-cta">
-        <a class="btn btn-primary scene-intro-btn" href="#/layanan">Lihat Layanan</a>
-        <a class="btn scene-intro-btn scene-intro-btn-ghost" href="#/kontak">Hubungi Kami</a>
+    <!-- Satu putaran 360 derajat dibagi enam part tulisan (60 derajat
+         per part). Sudut kamera menentukan part yang tampil; teks
+         selalu di zona golden berlawanan logo. -->
+    <div class="scene-intro" id="sceneIntro">
+      <div class="scene-parts">
+        <article class="scene-part" data-part="0">
+          <p class="scene-intro-kicker">01 · PT. Digital Power Talent</p>
+          <h1>Mitra transformasi digital untuk organisasi yang bertumbuh.</h1>
+          <p class="scene-intro-lead">Kami membantu yayasan, organisasi sosial, lembaga, dan bisnis bertumbuh tertata lewat fundraising, marketing, dan solusi IT yang amanah dan terukur.</p>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="#/layanan">Lihat Layanan</a>
+            <a class="btn scene-intro-btn scene-intro-btn-ghost" href="#/kontak">Hubungi Kami</a>
+          </div>
+        </article>
+        <article class="scene-part" data-part="1" aria-hidden="true">
+          <p class="scene-intro-kicker">02 · Tiga Layanan Utama</p>
+          <h2>Satu mitra untuk tiga kebutuhan digital.</h2>
+          <ul class="scene-intro-services">
+            <li><span>01</span><div>Digital Fundraising<small>Strategi, landing page donasi, kampanye, dan analitik real-time.</small></div></li>
+            <li><span>02</span><div>Digital Marketing<small>Konten, branding, iklan, dan laporan kampanye terukur.</small></div></li>
+            <li><span>03</span><div>Konsultasi &amp; IT Solutions<small>Keamanan data, sistem, website, dan dukungan infrastruktur.</small></div></li>
+          </ul>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="#/layanan">Jelajahi Layanan</a>
+          </div>
+        </article>
+        <article class="scene-part" data-part="2" aria-hidden="true">
+          <p class="scene-intro-kicker">03 · Kepercayaan</p>
+          <h2>Dipercaya organisasi untuk bertumbuh bersama.</h2>
+          <p class="scene-intro-stats"><strong>50+</strong> Klien &amp; Mitra <i aria-hidden="true"></i> <strong>120+</strong> Proyek Selesai</p>
+          <p class="scene-intro-stats"><strong>15</strong> Tim Profesional <i aria-hidden="true"></i> <strong>5</strong> Tahun Pengalaman</p>
+          <p class="scene-intro-lead">Berpegang pada nilai Amanah, Integritas, Perjuangan, dan Profesionalitas.</p>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="#/tentang">Tentang Kami</a>
+            <a class="btn scene-intro-btn scene-intro-btn-ghost" href="#/jelajahi">Lihat Mitra</a>
+          </div>
+        </article>
+        <article class="scene-part" data-part="3" aria-hidden="true">
+          <p class="scene-intro-kicker">04 · Katalog Transparan</p>
+          <h2>Harga jelas sejak awal, tanpa tebak-tebakan.</h2>
+          <p class="scene-intro-lead">13 layanan dalam enam kategori — Customer Support, Fundraising, Marketing, Finance, System &amp; IT, dan Operations — dengan fitur dan satuan harga per bulan atau per proyek yang tampil terbuka.</p>
+          <p class="scene-intro-stats">Mulai <strong>Rp2 jt</strong><span class="scene-intro-unit">/bulan</span></p>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="#/produk-jasa">Lihat Katalog &amp; Harga</a>
+          </div>
+        </article>
+        <article class="scene-part" data-part="4" aria-hidden="true">
+          <p class="scene-intro-kicker">05 · Cara Kerja</p>
+          <h2>Mulai dari konsultasi, berjalan dengan laporan.</h2>
+          <ul class="scene-intro-services">
+            <li><span>01</span><div>Konsultasi awal gratis<small>Via WhatsApp atau form, tanpa komitmen.</small></div></li>
+            <li><span>02</span><div>Penilaian kebutuhan<small>Potensi dan prioritas dipetakan bersama.</small></div></li>
+            <li><span>03</span><div>Strategi &amp; laporan terukur<small>Progres dipantau berkala, bukan sekadar janji.</small></div></li>
+          </ul>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="#/faq">Baca FAQ</a>
+            <a class="btn scene-intro-btn scene-intro-btn-ghost" href="#/blog">Blog &amp; Panduan</a>
+          </div>
+        </article>
+        <article class="scene-part" data-part="5" aria-hidden="true">
+          <p class="scene-intro-kicker">06 · Mulai Bertumbuh</p>
+          <h2>Ceritakan kebutuhan organisasi Anda.</h2>
+          <p class="scene-intro-lead">Konsultasi awal gratis, Senin–Jumat 09.00–17.00 WIB. Hubungi kami di 0853-8507-7350 atau admin@digitalpowertalent.com.</p>
+          <div class="scene-intro-cta">
+            <a class="btn btn-primary scene-intro-btn" href="https://wa.me/6285385077350" target="_blank" rel="noopener">Konsultasi via WhatsApp</a>
+            <a class="btn scene-intro-btn scene-intro-btn-ghost" href="#/kontak">Form Kontak</a>
+          </div>
+        </article>
       </div>
     </div>
+    <nav class="scene-part-nav" id="scenePartNav" aria-label="Bab dalam satu putaran">
+      <button type="button" data-gopart="0" aria-label="Part 1: Perkenalan"><span>01</span><i></i></button>
+      <button type="button" data-gopart="1" aria-label="Part 2: Tiga layanan"><span>02</span><i></i></button>
+      <button type="button" data-gopart="2" aria-label="Part 3: Kepercayaan"><span>03</span><i></i></button>
+      <button type="button" data-gopart="3" aria-label="Part 4: Katalog harga"><span>04</span><i></i></button>
+      <button type="button" data-gopart="4" aria-label="Part 5: Cara kerja"><span>05</span><i></i></button>
+      <button type="button" data-gopart="5" aria-label="Part 6: Konsultasi"><span>06</span><i></i></button>
+    </nav>
    </div>
   </section>
   <aside class="panel" id="panel" aria-label="Panel isi" aria-hidden="true">
@@ -173,6 +236,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=20270101perkenalangolden"></script>
+<script src="app.js?v=20270101enampart"></script>
 </body>
 </html>

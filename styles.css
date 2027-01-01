@@ -1583,3 +1583,84 @@ body.panel-open .scene-intro-btn{pointer-events:none}
   .scene-intro-btn{min-height:44px;padding:10px 18px}
 }
 @media(prefers-reduced-motion:reduce){.scene-intro{transition:none}}
+
+/* ===== enampart: satu putaran 360 = enam bab tulisan =====
+   Pusat part 0/60/120/180/240/300 derajat, crossfade di batas
+   30/90/150/210/270/330. Teks di zona golden berlawanan logo:
+   --part-shift 0 = kiri (tepi kanan 38,2%), 1 = kanan (tepi
+   kiri 61,8%); saat logo melewati tengah teks meluncur sambil
+   memudar (--part-fade) agar tidak pernah menutupi logo. */
+.scene-intro{
+  transform:translate(calc(var(--part-shift,0)*(100vw - 2*clamp(22px,4.6vw,88px) - min(560px,calc(38.2vw - clamp(22px,4.6vw,88px))))),-46%);
+  transition:none}
+body.entered .scene-intro{opacity:var(--part-fade,1)}
+body.panel-open .scene-intro{opacity:0;pointer-events:none}
+.scene-parts{display:grid}
+.scene-part{grid-area:1/1;opacity:0;visibility:hidden;pointer-events:none;
+  will-change:opacity,transform}
+.scene-part:first-child{opacity:1;visibility:visible}
+.scene-part .scene-intro-btn{pointer-events:none}
+.scene-part.is-active .scene-intro-btn{pointer-events:auto}
+body.panel-open .scene-part .scene-intro-btn{pointer-events:none}
+.scene-intro h2{margin:0;font-size:clamp(26px,2.92vw,42px);line-height:1.14;
+  letter-spacing:-.02em;font-weight:700;max-width:100%;
+  white-space:normal;text-wrap:balance;overflow-wrap:break-word;
+  text-shadow:0 2px 24px rgba(0,0,0,.65)}
+.scene-intro-services small{display:block;margin-top:2px;font-size:12.5px;
+  font-weight:500;line-height:1.5;color:rgba(240,252,244,.82)}
+.scene-intro-unit{font-size:12.5px;font-weight:600;color:rgba(240,252,244,.85)}
+/* sisi kanan: cermin elegan dari sisi kiri */
+.scene-intro.is-right{text-align:right}
+.scene-intro.is-right::before{inset:-12% -8% -12% 0;
+  background:radial-gradient(ellipse 62% 58% at 62% 50%,rgba(1,14,8,.58),rgba(1,14,8,.30) 52%,transparent 76%)}
+.scene-intro.is-right .scene-intro-lead{margin-left:auto}
+.scene-intro.is-right .scene-intro-services li{flex-direction:row-reverse}
+.scene-intro.is-right .scene-intro-stats,
+.scene-intro.is-right .scene-intro-cta{justify-content:flex-end}
+/* indikator part 01-06: garis kecil, aktif memanjang hijau-merah */
+.scene-part-nav{position:absolute;z-index:7;left:50%;
+  bottom:max(20px,env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);display:flex;gap:2px;
+  opacity:0;pointer-events:none;transition:opacity .6s var(--ease)}
+body.entered .scene-part-nav{opacity:1;pointer-events:auto}
+body.panel-open .scene-part-nav{opacity:0;pointer-events:none}
+.scene-part-nav button{appearance:none;background:none;border:0;cursor:pointer;
+  min-width:44px;min-height:44px;padding:6px 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  color:rgba(255,255,255,.55);font-family:var(--font-head);font-size:10px;
+  font-weight:700;letter-spacing:.18em;
+  text-shadow:0 1px 10px rgba(0,0,0,.7)}
+.scene-part-nav button i{display:block;height:2px;border-radius:2px;
+  width:calc(14px + var(--part-w,0)*22px);
+  background:rgba(255,255,255,.35)}
+.scene-part-nav button.active{color:#fff}
+.scene-part-nav button.active i{
+  background:linear-gradient(90deg,#54e39a,#ff5a52)}
+.scene-part-nav button:focus-visible{outline:2px solid #54e39a;outline-offset:2px;border-radius:8px}
+@media(max-width:1100px) and (min-width:821px){
+  .scene-intro h2{font-size:clamp(24px,3vw,32px)}
+}
+/* HP: teks tetap blok ringkas bawah (zona berlawanan secara vertikal),
+   tidak meluncur ke kanan agar tidak menabrak chat; indikator di
+   bawah header dua baris, di atas headroom logo. */
+@media(max-width:820px){
+  .scene-intro{transform:none}
+  body.entered .scene-intro{opacity:1}
+  .scene-intro.is-right{text-align:left}
+  .scene-intro.is-right .scene-intro-services li{flex-direction:row}
+  .scene-intro.is-right .scene-intro-stats,
+  .scene-intro.is-right .scene-intro-cta{justify-content:flex-start}
+  .scene-intro h2{font-size:clamp(21px,6vw,26px);line-height:1.16;max-width:17ch}
+  .scene-intro-services small{display:none}
+  .scene-part-nav{top:calc(var(--mobile-header-h) + 6px);bottom:auto}
+  .scene-part-nav button{min-width:40px;min-height:40px}
+}
+@media(max-height:540px) and (min-width:821px){
+  .scene-intro{top:50%}
+  .scene-intro h2{font-size:clamp(22px,3vw,30px)}
+  .scene-intro-services small{display:none}
+  .scene-part-nav{bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .scene-part-nav{transition:none}
+}
