@@ -704,13 +704,18 @@ function initHeroParticles(){
         if(data[ni+3]<=165 || (data[ni+1]>data[ni]+18)!==green){ edge=true; break; }
       }
       const freedom=edge?1.0:0.38;
-      const wander=h3>0.92; // ±8% mengembara jauh lalu pulang lembut
+      // ±75% butiran berhak berloncatan/embara bergantian (tier
+      // kuat/sedang/ringan); inti diredam agar tD tetap terbaca.
+      const hopTier=h3>0.92?0.06+0.06*h1
+        :h3>0.70?0.034+0.030*h1
+        :h3>0.25?0.016+0.022*h1:0;
       points.push({hx:x/sw-.5+(h1-.5)*0.004,hy:y/sh-.5+(h2-.5)*0.004,red,
         size:(grid===2?0.62:0.55)*(0.7+0.65*h1)*(edge?1.35:1),
         alpha:0.55+0.42*h2,bright:0.78+0.34*h1,
-        p1:h1*6.283,p2:h2*6.283,freq:0.35+0.75*h2,
+        p1:h1*6.283,p2:h2*6.283,freq:0.50+1.05*h2,
         amp:(0.015+0.024*h1)*freedom,
-        wanderAmp:wander?0.06+0.06*h1:0,wanderFreq:0.06+0.10*h2,
+        wanderAmp:hopTier*(0.45+0.55*freedom),
+        wanderFreq:0.16+0.24*h2,
         dir:h2*Math.PI*2});
     }
     return points.length>=80;
@@ -765,11 +770,12 @@ function initHeroParticles(){
       const rollA=tS*f*2.9+p.p2*2.7;
       dx+=Math.cos(rollA)*amp*0.45; dy+=Math.sin(rollA)*amp*0.36;
       if(p.wanderAmp){
-        const w=Math.pow(Math.max(0,Math.sin(tS*p.wanderFreq*6.283+p.p1)),6);
+        // selubung lebih lebar: lebih banyak butiran aktif bergantian
+        const w=Math.pow(Math.max(0,Math.sin(tS*p.wanderFreq*6.283+p.p1)),2.5);
         const a=p.dir+0.7*Math.sin(tS*0.13+p.p2);
         dx+=Math.cos(a)*p.wanderAmp*scale*w;
         dy+=Math.sin(a)*p.wanderAmp*scale*w*0.8
-           -Math.sin(w*Math.PI)*p.wanderAmp*scale*0.35;
+           -Math.sin(w*Math.PI)*p.wanderAmp*scale*0.55;
       }
       // geseran granular menjalar: kelompok butiran bergeser seirama
       const wave=Math.sin(p.hx*9.0+p.hy*11.0-tS*1.35);
@@ -1838,12 +1844,17 @@ function initRoomStage(){
         phase.push(h1*6.283);
         // Parameter organik per titik (stride 8): fase1, fase2,
         // frekuensi dasar, amplitudo drift (tepi bebas, inti stabil),
-        // amplitudo embara (±8% titik, sisanya 0), frekuensi embara,
-        // arah embara, kebebasan tepi/inti.
-        const wander=h3>0.92;
-        org.push(h1*6.283,h2*6.283,0.35+0.75*h2,
+        // amplitudo loncatan/embara, frekuensi loncatan,
+        // arah loncatan, kebebasan tepi/inti.
+        // ±75% butiran berhak berloncatan bergantian: tier kuat
+        // (±8%, embara jauh), sedang (±22%), ringan (±45%);
+        // inti diredam (0,45+0,55*freedom) agar tD tetap terbaca.
+        const hopTier=h3>0.92?0.09+0.07*h1
+          :h3>0.70?0.052+0.038*h1
+          :h3>0.25?0.026+0.032*h1:0;
+        org.push(h1*6.283,h2*6.283,0.50+1.05*h2,
                  (0.021+0.030*h1)*freedom,
-                 wander?0.09+0.07*h1:0,0.06+0.10*h2,
+                 hopTier*(0.45+0.55*freedom),0.16+0.24*h2,
                  h2*Math.PI*2,freedom);
       });
     }
@@ -1898,8 +1909,8 @@ function initRoomStage(){
          butiran tetangga bergerak sekelompok dengan lag halus;
        - tiap titik drift 3D melengkung multi-frekuensi
          (noise-like) dengan gerbang lambat yang memberi jeda;
-       - ±8% titik sesekali mengembara lebih jauh lalu pulang
-         lembut mengikuti busur; tepi bebas, inti stabil. */
+       - ±75% titik berloncatan/embara bergantian mengikuti busur
+         (tier kuat/sedang/ringan); tepi bebas, inti stabil. */
     const squash=0.006*Math.sin(tS*0.62+0.8)+0.003*Math.sin(tS*1.13+2.4);
     const breathX=(1+squash)*LOGO.scale, breathY=(1-squash*0.8)*LOGO.scale;
     const tilt=0.008*Math.sin(tS*0.44+0.6)+0.004*Math.sin(tS*0.91+2.0);
@@ -1927,13 +1938,14 @@ function initRoomStage(){
       lx+=Math.cos(rollA)*rollR; ly+=Math.sin(rollA)*rollR*0.8;
       const wAmp=org[oi+4];
       if(wAmp){
-        // embara sesekali: selubung tajam, arah berputar pelan,
-        // naik busur lalu pulang lembut ke home
-        const w=Math.pow(Math.max(0,Math.sin(tS*org[oi+5]*6.283+p1)),6);
+        // loncatan/embara bergantian: selubung lebih lebar agar
+        // ±25-35% butiran aktif tiap saat, arah berputar pelan,
+        // naik busur empuk lalu pulang lembut ke home
+        const w=Math.pow(Math.max(0,Math.sin(tS*org[oi+5]*6.283+p1)),2.5);
         if(w>0.001){
           const a=org[oi+6]+0.7*Math.sin(tS*0.13+p2), wa=wAmp*sc*w;
           lx+=Math.cos(a)*wa;
-          ly+=Math.sin(a)*wa*0.8+Math.sin(w*Math.PI)*wAmp*sc*0.35;
+          ly+=Math.sin(a)*wa*0.8+Math.sin(w*Math.PI)*wAmp*sc*0.55;
           lz+=Math.sin(a*1.7+p2)*wa*0.55;
         }
       }
