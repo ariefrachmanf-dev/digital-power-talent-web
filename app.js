@@ -493,6 +493,9 @@ function render(){
     panel.classList.add("open"); panel.setAttribute("aria-hidden","false");
     body.scrollTop = 0;
   }
+  const panelOpen = panel.classList.contains("open");
+  document.body.classList.toggle("panel-open", panelOpen);
+  if("inert" in panel) panel.inert = !panelOpen;
   body.classList.remove("view-enter"); void body.offsetWidth; body.classList.add("view-enter");
   $$("[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
   const activeNav=$("#mainNav a.active");
@@ -533,6 +536,10 @@ function bindView(){
 
 /* ================= reveal & counters ================= */
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* HP portrait/landscape pendek: beban render diturunkan tanpa
+   mengubah desktop. Rotasi HP tetap terdeteksi dari sisi pendek. */
+const phoneLike = () => Math.min(innerWidth, innerHeight) <= 540 &&
+  (innerWidth <= 1100 || matchMedia("(pointer: coarse)").matches);
 let revealIO = null;
 function initReveal(){
   const els = $$(".reveal:not(.in)");
@@ -619,6 +626,7 @@ function chatAnswer(q){
 function openChat(open){
   const panel = $("#chatPanel"), fab = $("#chatFab");
   panel.hidden = !open;
+  document.body.classList.toggle("chat-open", open);
   fab.setAttribute("aria-expanded", open);
   if(open && !chatOpened){
     chatOpened = true;
@@ -677,7 +685,7 @@ function initHeroParticles(){
     // Sampel GRID LURUS teratur (bukan langkah row-major: itu membuat
     // pita diagonal/moire sehingga logo tampak bergelombang/miring).
     // Home position persis piksel logo, ukuran titik seragam, tanpa acak.
-    const grid = innerWidth<680 ? 3 : 2;
+    const grid = phoneLike() ? 3 : 2;
     points=[];
     const hash=(a,b)=>{ const v=Math.sin(a*127.1+b*311.7)*43758.5453;
       return v-Math.floor(v); };
@@ -697,7 +705,8 @@ function initHeroParticles(){
     return points.length>=80;
   }
   function resize(){
-    const rect=wrap.getBoundingClientRect(), dpr=Math.min(1.5,devicePixelRatio||1);
+    const rect=wrap.getBoundingClientRect(),
+      dpr=Math.min(phoneLike()?1.25:1.5,devicePixelRatio||1);
     W=Math.max(220,rect.width); H=Math.max(180,rect.height);
     canvas.width=Math.round(W*dpr); canvas.height=Math.round(H*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -718,7 +727,8 @@ function initHeroParticles(){
     // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan 1,10.
     // Skala dasar dinaikkan 1,07 agar lebar tampil hanya ±10% lebih
     // sempit dari logofit, sementara tingginya naik dan tetap fit.
-    const scale=Math.min(W*widthFrac,H*0.36,460)*1.07, ox=W*.5, oy=H*(W<680?0.57:0.52);
+    const scale=Math.min(W*widthFrac,H*0.36,460)*1.07,
+      ox=W*(phoneLike()?0.618:0.5), oy=H*(phoneLike()?0.573:0.52);
     const logoX=v=>ox+v*scale*0.84, logoY=v=>oy+v*scale*0.858;
     const hopOf=p=>{
       if(reduced) return [0,0];
@@ -1003,7 +1013,8 @@ function initRoomStage(){
   if(roomGLCleanup){ roomGLCleanup(); roomGLCleanup = null; }
   const canvas = stage.querySelector(".room-gl");
   let gl = null;
-  try{ gl = canvas && (canvas.getContext("webgl2",{antialias:true,alpha:false}) || canvas.getContext("webgl",{antialias:true,alpha:false})); }catch(e){ gl = null; }
+  const glOpts={antialias:!phoneLike(),alpha:false,powerPreference:"high-performance"};
+  try{ gl = canvas && (canvas.getContext("webgl2",glOpts) || canvas.getContext("webgl",glOpts)); }catch(e){ gl = null; }
   if(!gl){ stage.classList.add("landscape-fallback"); initHeroParticles(); return; }
   const isGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
   if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ stage.classList.add("landscape-fallback"); initHeroParticles(); return; }
@@ -1021,7 +1032,7 @@ function initRoomStage(){
   const clamp01 = v => Math.max(0, Math.min(1, v));
   function fitLogo(){
     const asp=Math.max(0.35,innerWidth/Math.max(1,innerHeight));
-    const widthFrac=asp<0.75 ? 0.64-(asp-0.46)*0.62
+    const widthFrac=asp<0.75 ? 0.61-(asp-0.46)*0.45
       : asp<1.33 ? 0.46-(asp-0.75)*0.32
       : Math.max(0.215,0.275-(asp-1.33)*0.10);
     // Tinggi pandang dunia di bidang logo saat drone di depan/terdekat:
@@ -1034,6 +1045,7 @@ function initRoomStage(){
   }
   fitLogo();
   let destroyed = false, visible = true, raf = null, last = performance.now();
+  let renderScale = 1, frameEma = 16.7, frameCount = 0;
   let current = 0, target = 0, glReady = false, fallbackDone = false;
   const loadState = {done:0, total:100};
   window.__dptRoomFrames = loadState;
@@ -1292,7 +1304,7 @@ function initRoomStage(){
        gl_FragColor=vec4(col,1.0); }`);
   let grass = null;
   function buildGrass(){
-    const mobile = innerWidth<680;
+    const mobile = phoneLike();
     const pos=[], phase=[], shade=[];
     let seed=987654321; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
     const blade=(bx,bz,baseY,hMin,hMax)=>{
@@ -1410,7 +1422,7 @@ function initRoomStage(){
     if(x1<x0){ x0=0;y0=0;x1=sw-1;y1=sh-1; }
     const bw=x1-x0+1, bh=y1-y0+1;
     LOGO.ratio=(bh/bw)*(LOGO_TALL_Y/LOGO_SLIM_X); fitLogo();
-    const grid = innerWidth<680 ? 3 : 2;
+    const grid = phoneLike() ? 3 : 2;
     const layers=[-0.085,-0.0425,0,0.0425,0.085]; // ekstrusi: sisi samping terbaca
     const home=[], local=[], col=[], dot=[], phase=[], hop=[];
     let greenCount=0, redCount=0;
@@ -1465,7 +1477,7 @@ function initRoomStage(){
   function resize(){
     fitLogo(); // ukuran logo mengikuti rasio layar saat resize/rotasi
     const r=stage.querySelector(".hero-sticky").getBoundingClientRect();
-    const dpr=Math.min(1.5,devicePixelRatio||1);
+    const dpr=Math.min(phoneLike()?1.25:1.5,devicePixelRatio||1)*renderScale;
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -1790,17 +1802,28 @@ function initRoomStage(){
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
   },{passive:false});
-  let dragX=null;
+  let dragX=null, dragId=null, dragTouch=false;
   stage.addEventListener("pointerdown",e=>{
-    if(e.target.closest("button,a,.main-nav")) return;
-    dragX=e.clientX; stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
+    if(dragId!==null || e.target.closest("button,a,.main-nav,.panel,.chat-panel")) return;
+    dragX=e.clientX; dragId=e.pointerId; dragTouch=e.pointerType==="touch";
+    stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener("pointermove",e=>{
-    if(dragX===null) return;
+    if(dragX===null || e.pointerId!==dragId) return;
     const dx=e.clientX-dragX; dragX=e.clientX;
-    orbitBy(-dx*0.00095,0.07); // drag panjang: ~1053px per putaran penuh
+    if(dragTouch){
+      /* Sentuh: satu putaran penuh sekitar 2,2 lebar layar, target
+         boleh memimpin lebih jauh agar usapan cepat tidak terasa
+         ditahan; servo tetap membatasi kecepatan take panjang. */
+      orbitBy(-dx/(Math.max(320,innerWidth)*2.2),0.11);
+    }else{
+      orbitBy(-dx*0.00095,0.07); // drag panjang: ~1053px per putaran penuh
+    }
   },{passive:true});
-  const endDrag=()=>{ dragX=null; };
+  const endDrag=e=>{
+    if(e && dragId!==null && e.pointerId!==dragId) return;
+    dragX=null; dragId=null; dragTouch=false;
+  };
   stage.addEventListener("pointerup",endDrag);
   stage.addEventListener("pointercancel",endDrag);
   addEventListener("keydown",e=>{
@@ -1811,7 +1834,19 @@ function initRoomStage(){
   function tick(now){
     raf=null;
     if(destroyed||!visible||document.hidden||!glReady) return;
-    const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
+    const rawDt=(now-last)/1000;
+    const dt=Math.min(.05,Math.max(.001,rawDt)); last=now;
+    if(phoneLike() && rawDt>0 && rawDt<0.25){
+      frameEma=frameEma*0.94+(rawDt*1000)*0.06;
+      if(++frameCount>=90){
+        frameCount=0;
+        if(frameEma>26 && renderScale>0.72){
+          renderScale=Math.max(0.72,renderScale-0.14); resize();
+        }else if(frameEma<12.5 && renderScale<1){
+          renderScale=Math.min(1,renderScale+0.10); resize();
+        }
+      }
+    }
     // Servo kamera jerk-limited (S-curve): kecepatan yang diinginkan
     // sebanding sisa sudut (ease-out mendekati target), akselerasi
     // dibatasi, dan perubahan akselerasi (jerk) juga dibatasi,
