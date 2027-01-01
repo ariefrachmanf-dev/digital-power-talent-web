@@ -710,9 +710,11 @@ function initHeroParticles(){
     // Pusat diturunkan agar kaki logo tetap dekat tanjung, dengan ruang
     // napas dari header/sambutan di atas dan dock di bawah.
     const asp=W/H;
-    const widthFrac=asp<0.75 ? 0.64-(asp-0.46)*0.62
-      : asp<1.33 ? 0.46-(asp-0.75)*0.32
-      : Math.max(0.215,0.275-(asp-1.33)*0.10);
+    // Golden ratio: lebar logo depan ~61,8% layar HP dan ~23,6%
+    // (38,2/1,618) desktop; tingginya ~38,2% layar desktop.
+    const widthFrac=asp<0.75 ? 0.616-(asp-0.46)*0.58
+      : asp<1.33 ? 0.435-(asp-0.75)*0.30
+      : Math.max(0.202,0.261-(asp-1.33)*0.10);
     // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan 1,10.
     // Skala dasar dinaikkan 1,07 agar lebar tampil hanya ±10% lebih
     // sempit dari logofit, sementara tingginya naik dan tetap fit.
@@ -1280,7 +1282,7 @@ function initRoomStage(){
      uniform mat4 uMVP; uniform float uTime; varying float vShade; varying float vDist;
      void main(){ vShade=aShade;
        vec3 p=aPos;
-       float sway=sin(uTime*1.25+aPhase)*0.055*aShade*aShade;
+       float sway=sin(uTime*1.25+aPhase)*0.078*aShade*aShade;
        p.x+=0.94*sway; p.z+=0.34*sway;
        vec4 mv=uMVP*vec4(p,1.0); vDist=-mv.z; gl_Position=mv; }`,
     `precision mediump float; varying float vShade; varying float vDist;
@@ -1318,12 +1320,17 @@ function initRoomStage(){
       blade(bx,bz,-0.85,0.36,0.85);
     }
     // reeds: rumpun tinggi hanya di titik-titik tepi air tertentu
-    const reedPatches=[[-2.2,-0.5],[-2.9,1.7],[-1.6,-2.3],[2.9,-1.5],[5.2,2.4]];
+    // dua rumpun flank timur/barat khusus parallax foreground saat
+    // kamera lewat samping: dekat jalur arc, bergeser lebih cepat
+    // dari logo/latar, tetapi offset dari sumbu pandang agar tidak
+    // menutup glyph.
+    const reedPatches=[[-2.2,-0.5],[-2.9,1.7],[-1.6,-2.3],[2.9,-1.5],[5.2,2.4],
+                       [3.35,1.25],[-3.45,-1.15]];
     for(const [cx,cz] of reedPatches){
-      const n=mobile?90:160;
+      const n=mobile?95:175;
       for(let i=0;i<n;i++){
         const a=rnd()*Math.PI*2, r=Math.sqrt(rnd())*0.75;
-        blade(cx+Math.cos(a)*r,cz+Math.sin(a)*r,-0.88,0.70,1.28);
+        blade(cx+Math.cos(a)*r,cz+Math.sin(a)*r,-0.88,0.78,1.42);
       }
     }
     grass={ n:pos.length/3, posBuf:gl.createBuffer(),
@@ -1365,23 +1372,30 @@ function initRoomStage(){
   function shotAt(phase){
     const a=phase*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
     return {
-      // dolly: 3,45 depan (push-in) -> ~4,0-4,14 samping -> 4,49 belakang
-      radius: 4.02 - 0.52*c + 0.07*s - 0.05*Math.cos(2*a),
-      // crane: 0,56 depan (rendah heroik) -> ~0,83-1,01 samping -> 1,36 belakang
-      height: 0.94 - 0.40*c + 0.09*s + 0.03*Math.sin(2*a+0.6),
-      // lensa: 52,4 derajat depan -> 57,6 derajat belakang
-      fov:    0.96 - 0.045*c + 0.012*s,
-      // posisi logo di layar (NDC): kanan depan, kiri belakang
-      logoX:  0.15*c + 0.04*s,
-      // sedikit di bawah tengah (headroom), naik tipis saat reveal
-      logoY: -0.035 - 0.045*c + 0.01*s
+      // ARC+DOLLY asimetris: 3,32 depan (push-in hero) ->
+      // 4,33/4,07 samping -> 4,76 belakang (pull-out reveal)
+      radius: 4.12 - 0.72*c + 0.13*s - 0.08*Math.cos(2*a),
+      // CRANE: 0,42 depan (rendah heroik) -> 1,08/0,80 samping ->
+      // 1,58 belakang (naik dramatis untuk reveal lanskap)
+      height: 0.97 - 0.58*c + 0.14*s + 0.05*Math.sin(2*a+0.6),
+      // LENSA: 51,6 derajat depan (rapat) -> 59,6 belakang (lebar)
+      fov:    0.97 - 0.07*c + 0.02*s,
+      // GOLDEN RATIO: pusat logo tepat di garis 61,8% saat depan
+      // (NDC +0,236) dan 38,2% saat belakang (NDC -0,236),
+      // bergeser halus melewati tengah saat samping.
+      logoX:  0.236*c + 0.06*s,
+      // Headroom logo depan ~38,2% tinggi layar; pusat logo
+      // 57,3% dari atas di depan, naik halus saat reveal.
+      logoY: -0.103 - 0.043*c + 0.01*s
     };
   }
   window.__dptCameraPro={shotAt,
-    pattern:"arc-reveal+dolly+crane+lens+thirds, jerk-limited servo",
-    maxDegPerSec:0.15*360, dragMaxDegPerSec:0.24*360,
-    maxAccDegPerSec2:0.38*360, maxJerkDegPerSec3:1.6*360,
-    bankMaxDeg:0.026*180/Math.PI};
+    pattern:"arc-reveal+dolly+parallax+crane+lens+golden-ratio, long jerk-limited servo",
+    maxDegPerSec:0.085*360, dragMaxDegPerSec:0.13*360,
+    maxAccDegPerSec2:0.16*360, dragMaxAccDegPerSec2:0.26*360,
+    maxJerkDegPerSec3:0.55*360,
+    bankMaxDeg:0.022*180/Math.PI,
+    golden:{frontLogoXPct:61.8,backLogoXPct:38.2,frontHeadroomPct:38.2}};
 
   function buildParticles(img){
     const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
@@ -1751,9 +1765,9 @@ function initRoomStage(){
   // target tidak boleh lari jauh di depan posisi kamera sekarang
   // (maks ~16 derajat) supaya sesudah scroll berhenti putaran
   // tidak meluncur kebablasan. Drag/panah memakai batas longgar.
-  const WHEEL_FACTOR=0.00018;      // putaran per px ternormalisasi
-  const WHEEL_EVENT_MAX_PX=140;    // maks ~9,1 derajat per event
-  const WHEEL_LEAD_MAX=0.045;      // maks target di depan kamera (putaran)
+  const WHEEL_FACTOR=0.00011;      // putaran per px: notch 100px ~4,0 derajat
+  const WHEEL_EVENT_MAX_PX=110;    // maks ~4,4 derajat per event
+  const WHEEL_LEAD_MAX=0.032;      // target maks ~11,5 derajat di depan kamera
   const orbitBy=(d,leadMax=Infinity)=>{
     if(reduced) return;
     target+=d;
@@ -1771,7 +1785,7 @@ function initRoomStage(){
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
-    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.15*360};
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.085*360};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
@@ -1784,15 +1798,15 @@ function initRoomStage(){
   stage.addEventListener("pointermove",e=>{
     if(dragX===null) return;
     const dx=e.clientX-dragX; dragX=e.clientX;
-    orbitBy(-dx*0.0016,0.10); // drag tetap responsif, tanpa luncuran jauh
+    orbitBy(-dx*0.00095,0.07); // drag panjang: ~1053px per putaran penuh
   },{passive:true});
   const endDrag=()=>{ dragX=null; };
   stage.addEventListener("pointerup",endDrag);
   stage.addEventListener("pointercancel",endDrag);
   addEventListener("keydown",e=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-    if(e.key==="ArrowLeft") orbitBy(-1/12);
-    if(e.key==="ArrowRight") orbitBy(1/12);
+    if(e.key==="ArrowLeft") orbitBy(-1/18);
+    if(e.key==="ArrowRight") orbitBy(1/18);
   });
   function tick(now){
     raf=null;
@@ -1804,14 +1818,16 @@ function initRoomStage(){
     // jadi start, berhenti, dan balik arah terasa seperti operator
     // kamera profesional: ease-in-out halus, tanpa lompatan
     // kecepatan/akselerasi, berhenti menahan sudut tanpa autoplay.
-    // Roda/panah maks 54 derajat/detik; drag mengikuti tangan
-    // sampai 86 derajat/detik dengan akselerasi lebih longgar.
+    // Take diperpanjang: roda/panah maks 30,6 derajat/detik,
+    // drag 46,8 derajat/detik; akselerasi dan jerk jauh lebih
+    // lembut, settle lebih panjang tetapi tetap mengejar target
+    // dan berhenti menahan sudut tanpa luncuran mengganggu.
     const err=target-current;
-    const maxVel=dragX!==null?0.24:0.15;
-    const wantVel=Math.max(-maxVel,Math.min(maxVel,err*2.0));
-    const maxAcc=dragX!==null?0.55:0.38;
-    const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*7.0));
-    const maxJerk=1.6; // putaran/detik^3
+    const maxVel=dragX!==null?0.13:0.085;
+    const wantVel=Math.max(-maxVel,Math.min(maxVel,err*1.35));
+    const maxAcc=dragX!==null?0.26:0.16;
+    const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*5.0));
+    const maxJerk=0.55; // putaran/detik^3
     orbitAcc+=Math.max(-maxJerk*dt,Math.min(maxJerk*dt,wantAcc-orbitAcc));
     orbitVel+=orbitAcc*dt;
     current+=orbitVel*dt;
@@ -1819,8 +1835,8 @@ function initRoomStage(){
       current=target; orbitVel=0; orbitAcc=0;
     }
     // banking horizon mengejar kecepatan sudut dengan damping halus
-    const bankTarget=Math.max(-0.026,Math.min(0.026,-orbitVel*0.16));
-    bank+=(bankTarget-bank)*(1-Math.exp(-dt*2.4));
+    const bankTarget=Math.max(-0.022,Math.min(0.022,-orbitVel*0.28));
+    bank+=(bankTarget-bank)*(1-Math.exp(-dt*1.7));
     applyStage(current);
     stepParticles(dt,now);
     draw();

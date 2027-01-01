@@ -1221,3 +1221,34 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
   .site-header .main-nav{gap:22px;padding:0}
   .site-header .main-nav a{font-size:11.5px;padding:10px 2px}
 }
+
+/* ===== takepanjang + golden ratio satu lapis 1,618 =====
+   Visual yang disorot memakai pembagian 38,2% / 61,8%:
+   header tiga zona 23,6/52,8/23,6 (23,6 = 38,2/1,618),
+   sambutan selebar 61,8vw, panel selebar 38,2vw setinggi
+   61,8dvh, chat 38,2vw, fallback logo di titik golden
+   61,8% x 57,3% (headroom 38,2%). */
+.site-header,.site-header.scrolled{
+  grid-template-columns:23.6fr 52.8fr 23.6fr}
+.room-welcome{width:min(61.8vw,860px)}
+.room-copy{width:min(61.8vw,820px)}
+.panel{width:min(38.2vw,700px);height:61.8dvh;top:auto;bottom:14.6dvh;
+  right:2.36vw;border-radius:26px}
+.chat-panel{width:min(38.2vw,400px);height:min(61.8dvh,620px)}
+.room-stage .particle-fallback{left:61.8%;top:57.3%}
+@media(max-width:1639px){
+  .site-header,.site-header.scrolled{
+    grid-template-columns:minmax(0,61.8fr) minmax(0,38.2fr)}
+  .panel{width:min(61.8vw,700px)}
+}
+@media(max-width:820px){
+  .panel{left:4.2vw;right:4.2vw;width:auto;height:61.8dvh;
+    top:auto;bottom:9dvh}
+  .chat-panel{width:min(91.6vw,400px)}
+  .room-welcome{width:min(91.6vw,860px)}
+  .room-stage .particle-fallback{left:50%;top:57.3%}
+}
+
+/* Layar utama bersih: tanpa tulisan sambutan/petunjuk orbit.
+   Hanya header menyatu, logo, lanskap, dan chat; isi panel utuh. */
+.room-copy,.room-scroll-cue,.room-welcome{display:none!important}
