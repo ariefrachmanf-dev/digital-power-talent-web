@@ -127,6 +127,7 @@ function viewHome(){
   <section class="hero hero-night room-stage">
    <div class="hero-sticky">
     <div class="room-render" aria-hidden="true">
+      <canvas class="room-gl" aria-hidden="true"></canvas>
       <img class="room-frame is-front" src="assets/ruang3d/orbit-00.webp" alt="" decoding="sync" fetchpriority="high">
       <img class="room-frame" alt="" decoding="async" aria-hidden="true">
       <div class="room-vignette"></div>
@@ -479,7 +480,7 @@ function render(){
   $$(".main-nav a[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
   closeMenu();
   window.scrollTo({top:0, behavior:"instant"});
-  bindView(); initReveal(); initCounters(); initHeroParticles(); initRoomScroll();
+  bindView(); initReveal(); initCounters(); initRoomStage();
 }
 function bindView(){
   $$("[data-add]").forEach(b=>b.addEventListener("click",()=>addToCart(b.dataset.add)));
@@ -936,6 +937,384 @@ function initRoomScroll(){
   };
 }
 
+
+/* ============ ruangan WebGL real-time: logo DIAM di ruang, kamera orbit 360 ============
+   Frame gambar 92 tidak pernah mulus/true-3D, jadi stage diganti WebGL
+   mentah + loader GLB minimal buatan sendiri (tidak ada Three.js lokal di
+   workspace dan pihak ketiga tidak diunduh tanpa izin Arief).
+   Logo partikel tD berekstrusi diam di titik tetap di atas pedestal
+   (0, 2.02, -1.05); kamera mengorbit elips aman 360 derajat penuh
+   mengikuti scroll: depan -> samping -> belakang -> samping -> depan.
+   Bila WebGL/GLB gagal, fallback ke frame lama + partikel 2D. */
+let roomGLCleanup = null;
+function initRoomStage(){
+  const stage = document.querySelector(".room-stage");
+  if(!stage){ if(heroParticleCleanup){heroParticleCleanup();heroParticleCleanup=null;} if(roomScrollCleanup){roomScrollCleanup();roomScrollCleanup=null;} return; }
+  if(roomGLCleanup){ roomGLCleanup(); roomGLCleanup = null; }
+  const canvas = stage.querySelector(".room-gl");
+  let gl = null;
+  try{ gl = canvas && (canvas.getContext("webgl2",{antialias:true,alpha:false}) || canvas.getContext("webgl",{antialias:true,alpha:false})); }catch(e){ gl = null; }
+  if(!gl){ initHeroParticles(); initRoomScroll(); return; }
+  const isGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
+  if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ initHeroParticles(); initRoomScroll(); return; }
+
+  const LOGO = {x:0, y:2.02, z:-1.05, w:2.35}; // titik diam logo di atas pedestal
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  let destroyed = false, visible = true, raf = null, last = performance.now();
+  let current = 0, target = 0, glReady = false, fallbackDone = false;
+  const loadState = {done:0, total:100};
+  window.__dptRoomFrames = loadState;
+
+  /* ---- matriks minimal (column-major) ---- */
+  const M = {
+    persp(fovy, asp, n, f){ const t=1/Math.tan(fovy/2), d=1/(n-f);
+      return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)*d,-1, 0,0,2*f*n*d,0]); },
+    look(e,c,up){ let zx=e[0]-c[0],zy=e[1]-c[1],zz=e[2]-c[2]; let l=Math.hypot(zx,zy,zz); zx/=l;zy/=l;zz/=l;
+      let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx; l=Math.hypot(xx,xy,xz)||1; xx/=l;xy/=l;xz/=l;
+      const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+      return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+        -(xx*e[0]+xy*e[1]+xz*e[2]), -(yx*e[0]+yy*e[1]+yz*e[2]), -(zx*e[0]+zy*e[1]+zz*e[2]), 1]); },
+    mul(a,b){ const o=new Float32Array(16);
+      for(let c=0;c<4;c++) for(let r=0;r<4;r++){ let s=0; for(let k=0;k<4;k++) s+=a[k*4+r]*b[c*4+k]; o[c*4+r]=s; }
+      return o; },
+    trs(t,q,s){ const [x,y,z,w]=q, x2=x+x,y2=y+y,z2=z+z;
+      const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,wx=w*x2,wy=w*y2,wz=w*z2;
+      return [ (1-(yy+zz))*s[0],(xy+wz)*s[0],(xz-wy)*s[0],0,
+               (xy-wz)*s[1],(1-(xx+zz))*s[1],(yz+wx)*s[1],0,
+               (xz+wy)*s[2],(yz-wx)*s[2],(1-(xx+yy))*s[2],0, t[0],t[1],t[2],1 ]; }
+  };
+
+  function shader(type, src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+  function program(vs,fs){ const p=gl.createProgram();
+    gl.attachShader(p,shader(gl.VERTEX_SHADER,vs)); gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));
+    gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error("link"); return p; }
+
+  const roomProg = program(
+    `attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uMVP; varying vec3 vNor; varying vec3 vPos;
+     void main(){ vNor=aNor; vPos=aPos; gl_Position=uMVP*vec4(aPos,1.0); }`,
+    `precision mediump float; varying vec3 vNor; varying vec3 vPos;
+     uniform vec3 uBase; uniform vec3 uEmis; uniform vec3 uCam;
+     void main(){ vec3 N=normalize(vNor); if(!gl_FrontFacing) N=-N;
+       vec3 L1=normalize(vec3(0.0,3.6,-1.0)-vPos);
+       vec3 L2=normalize(vec3(-3.0,3.2,2.5)-vPos);
+       float d1=max(dot(N,L1),0.0), d2=max(dot(N,L2),0.0);
+       float hemi=0.42+0.30*(N.y*0.5+0.5);
+       vec3 col=uBase*(hemi+d1*0.95+d2*0.38)+uEmis;
+       float dist=length(uCam-vPos);
+       float fog=smoothstep(7.0,13.0,dist)*0.35;
+       col=mix(col,vec3(0.008,0.045,0.028),fog);
+       gl_FragColor=vec4(pow(col,vec3(0.4545)),1.0); }`);
+  const ptProg = program(
+    `attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uMVP; uniform float uSize; uniform float uH;
+     varying vec3 vCol;
+     void main(){ vCol=aCol; vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
+       gl_PointSize=clamp(uSize*uH/max(0.4,-mv.z),1.0,9.0); }`,
+    `precision mediump float; varying vec3 vCol;
+     void main(){ vec2 c=gl_PointCoord-0.5; if(dot(c,c)>0.25) discard;
+       gl_FragColor=vec4(vCol,1.0); }`);
+
+  let batches = [];       // {posBuf,norBuf,idxBuf,count,base,emis}
+  let pt = null;          // partikel logo 3D
+  const camPos = [0,2.1,2.6];
+
+  function accessorData(g, bin, idx){
+    const a=g.accessors[idx], bv=g.bufferViews[a.bufferView];
+    const comp={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
+    const ncomp={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
+    const off=(bv.byteOffset||0)+(a.byteOffset||0);
+    if(bv.byteStride && bv.byteStride!==comp.BYTES_PER_ELEMENT*ncomp){
+      const out=new comp(a.count*ncomp), src=new DataView(bin);
+      const get={5126:"getFloat32",5125:"getUint32",5123:"getUint16"}[a.componentType];
+      for(let i=0;i<a.count;i++) for(let k=0;k<ncomp;k++)
+        out[i*ncomp+k]=src[get](off+i*bv.byteStride+k*comp.BYTES_PER_ELEMENT,true);
+      return out;
+    }
+    return new comp(bin, off, a.count*ncomp);
+  }
+
+  function buildRoom(g, bin){
+    const byMat = new Map();
+    const nodes = g.nodes||[];
+    const walk = (ni, parent) => {
+      const n=nodes[ni]; if(!n) return;
+      const local = n.matrix ? n.matrix : M.trs(n.translation||[0,0,0], n.rotation||[0,0,0,1], n.scale||[1,1,1]);
+      const world = parent ? M.mul(parent, local) : local;
+      if(n.mesh!==undefined){
+        for(const prim of g.meshes[n.mesh].primitives){
+          const mat = g.materials && prim.material!==undefined ? g.materials[prim.material] : null;
+          const pbr = mat && mat.pbrMetallicRoughness || {};
+          const base = pbr.baseColorFactor || [0.5,0.5,0.5,1];
+          if(base[3] < 0.05) continue; // volumetrik palsu: lewati, hindari artefak transparan
+          const emis = mat && mat.emissiveFactor ? mat.emissiveFactor.slice() : [0,0,0];
+          const es = mat && mat.extensions && mat.extensions.KHR_materials_emissive_strength;
+          if(es && es.emissiveStrength) for(let i=0;i<3;i++) emis[i]*=Math.min(es.emissiveStrength,2.2);
+          const key = prim.material===undefined ? -1 : prim.material;
+          if(!byMat.has(key)) byMat.set(key,{pos:[],nor:[],idx:[],base:base.slice(0,3),emis});
+          const B=byMat.get(key), base0=B.pos.length/3;
+          const P=accessorData(g,bin,prim.attributes.POSITION);
+          const N=prim.attributes.NORMAL!==undefined ? accessorData(g,bin,prim.attributes.NORMAL) : null;
+          const m=world;
+          for(let i=0;i<P.length;i+=3){
+            const x=P[i],y=P[i+1],z=P[i+2];
+            B.pos.push(m[0]*x+m[4]*y+m[8]*z+m[12], m[1]*x+m[5]*y+m[9]*z+m[13], m[2]*x+m[6]*y+m[10]*z+m[14]);
+            if(N){ const nx=N[i],ny=N[i+1],nz=N[i+2];
+              let ox=m[0]*nx+m[4]*ny+m[8]*nz, oy=m[1]*nx+m[5]*ny+m[9]*nz, oz=m[2]*nx+m[6]*ny+m[10]*nz;
+              const l=Math.hypot(ox,oy,oz)||1; B.nor.push(ox/l,oy/l,oz/l);
+            } else B.nor.push(0,1,0);
+          }
+          if(prim.indices!==undefined){ const I=accessorData(g,bin,prim.indices);
+            for(let i=0;i<I.length;i++) B.idx.push(base0+I[i]);
+          } else for(let i=0;i<P.length/3;i++) B.idx.push(base0+i);
+        }
+      }
+      (n.children||[]).forEach(c=>walk(c,world));
+    };
+    (g.scenes[g.scene||0].nodes||[]).forEach(ni=>walk(ni,null));
+    batches=[...byMat.values()].map(B=>{
+      const mk=(arr,target)=>{ const b=gl.createBuffer(); gl.bindBuffer(target,b);
+        gl.bufferData(target,arr,gl.STATIC_DRAW); return b; };
+      return { posBuf:mk(new Float32Array(B.pos),gl.ARRAY_BUFFER),
+               norBuf:mk(new Float32Array(B.nor),gl.ARRAY_BUFFER),
+               idxBuf:mk(new Uint32Array(B.idx),gl.ELEMENT_ARRAY_BUFFER),
+               count:B.idx.length, base:B.base, emis:B.emis };
+    });
+  }
+
+  function buildParticles(img){
+    const sw=200, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
+    const off=document.createElement("canvas"); off.width=sw; off.height=sh;
+    const octx=off.getContext("2d",{willReadFrequently:true});
+    octx.drawImage(img,0,0,sw,sh);
+    const data=octx.getImageData(0,0,sw,sh).data;
+    const grid = innerWidth<680 ? 3 : 2;
+    const layers=[-0.085,0,0.085]; // ekstrusi kedalaman: sisi samping terbaca
+    const home=[], col=[];
+    const hgt = LOGO.w*sh/sw;
+    for(let y=0;y<sh;y+=grid) for(let x=0;x<sw;x+=grid){
+      const i=(y*sw+x)*4; if(data[i+3]<=90) continue;
+      const red=data[i]>data[i+1]*1.18 && data[i]>data[i+2]*1.1;
+      const lx=LOGO.x+(x/sw-.5)*LOGO.w, ly=LOGO.y+(.5-y/sh)*hgt;
+      for(const lz of layers){ home.push(lx,ly,LOGO.z+lz);
+        if(red) col.push(1.0,0.36,0.30); else col.push(0.30,0.95,0.58); }
+    }
+    const n=home.length/3;
+    pt={ n, home:new Float32Array(home), pos:new Float32Array(home),
+         vel:new Float32Array(n*3), col:new Float32Array(col),
+         posBuf:gl.createBuffer(), colBuf:gl.createBuffer() };
+    gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,pt.col,gl.STATIC_DRAW);
+  }
+
+  function resize(){
+    const r=stage.querySelector(".hero-sticky").getBoundingClientRect();
+    const dpr=Math.min(1.5,devicePixelRatio||1);
+    const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
+    if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+
+  /* pointer: raycast ke bidang logo (z=LOGO.z), dorong partikel 3D */
+  let pointer=null, pointerVel=[0,0,0], lastPointer=0;
+  const onMove=e=>{
+    if(!glReady) return;
+    const r=canvas.getBoundingClientRect();
+    const nx=((e.clientX-r.left)/r.width)*2-1, ny=-(((e.clientY-r.top)/r.height)*2-1);
+    const asp=r.width/r.height, t=Math.tan(0.96/2);
+    // basis kamera dari posisi saat ini
+    const fwd=[LOGO.x-camPos[0],LOGO.y-camPos[1],LOGO.z-camPos[2]];
+    const fl=Math.hypot(...fwd); for(let i=0;i<3;i++) fwd[i]/=fl;
+    let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1; right=right.map(v=>v/rl);
+    const up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2], right[0]*fwd[1]-right[1]*fwd[0]];
+    const dir=[0,1,2].map(i=>fwd[i]+right[i]*nx*t*asp+up[i]*ny*t);
+    if(Math.abs(dir[2])<1e-4) return;
+    const s=(LOGO.z-camPos[2])/dir[2]; if(s<0) return;
+    const hit=[camPos[0]+dir[0]*s, camPos[1]+dir[1]*s, LOGO.z];
+    const now=performance.now();
+    if(pointer && now>lastPointer){ const k=1000/Math.max(8,now-lastPointer);
+      pointerVel=pointerVel.map((v,i)=>v*.5+(hit[i]-pointer[i])*k*.5); }
+    pointer=hit; lastPointer=now;
+  };
+
+  function stepParticles(dt, now){
+    if(!pt || reduced) return;
+    const idle=pointer?now-lastPointer:9999;
+    const ramp=clamp01((idle-250)/450);
+    const spring=42+58*ramp, dampF=Math.exp(-dt*(7+11*ramp));
+    const settle=idle>800?Math.exp(-dt*9):1;
+    const pSpeed=Math.hypot(...pointerVel);
+    for(let i=0;i<pt.n;i++){
+      const j=i*3;
+      if(pointer && idle<90 && pSpeed>0.35){
+        const dx=pt.pos[j]-pointer[0], dy=pt.pos[j+1]-pointer[1], dz=pt.pos[j+2]-pointer[2];
+        const dist=Math.hypot(dx,dy,dz), R=0.62;
+        if(dist<R && dist>1e-4){
+          const fall=1-dist/R, sp=Math.min(1.7,pSpeed/2.4);
+          const push=fall*(0.5+sp*1.6);
+          pt.vel[j]  += ((dx/dist)*push + (-dy/dist)*fall*sp*0.8 + pointerVel[0]*fall*0.55)*dt;
+          pt.vel[j+1]+= ((dy/dist)*push + ( dx/dist)*fall*sp*0.8 + pointerVel[1]*fall*0.55)*dt;
+          pt.vel[j+2]+= ((dz/dist)*push*0.7 + pointerVel[2]*fall*0.3)*dt;
+        }
+      }
+      for(let k=0;k<3;k++){
+        pt.vel[j+k]+=(-spring*(pt.pos[j+k]-pt.home[j+k]))*dt;
+        pt.vel[j+k]*=dampF;
+        pt.pos[j+k]+=pt.vel[j+k]*dt;
+        if(settle<1) pt.pos[j+k]=pt.home[j+k]+(pt.pos[j+k]-pt.home[j+k])*settle;
+      }
+      const dx=pt.pos[j]-pt.home[j],dy=pt.pos[j+1]-pt.home[j+1],dz=pt.pos[j+2]-pt.home[j+2];
+      const dm=Math.hypot(dx,dy,dz), maxD=0.55;
+      if(dm>maxD){ const f=maxD/dm;
+        pt.pos[j]=pt.home[j]+dx*f; pt.pos[j+1]=pt.home[j+1]+dy*f; pt.pos[j+2]=pt.home[j+2]+dz*f; }
+      if(idle>800 && dm<0.004){ pt.pos[j]=pt.home[j];pt.pos[j+1]=pt.home[j+1];pt.pos[j+2]=pt.home[j+2];
+        pt.vel[j]=pt.vel[j+1]=pt.vel[j+2]=0; }
+    }
+    pointerVel=pointerVel.map(v=>v*Math.exp(-dt*7));
+    if(idle>250) pointer=null;
+  }
+
+  function draw(){
+    resize();
+    const asp=canvas.width/canvas.height;
+    const ang=current*Math.PI*2; // 0 depan, .25 samping, .5 belakang, .75 samping, 1 depan
+    const rx=3.35, rz=3.55;
+    camPos[0]=LOGO.x+Math.sin(ang)*rx;
+    camPos[2]=LOGO.z+Math.cos(ang)*rz;
+    camPos[1]=2.12+Math.sin(ang*2)*0.14;
+    const mvp=M.mul(M.persp(0.96,asp,0.08,40), M.look(camPos,[LOGO.x,LOGO.y-0.06,LOGO.z],[0,1,0]));
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.clearColor(0.008,0.045,0.028,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(roomProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(roomProg,"uMVP"),false,mvp);
+    gl.uniform3fv(gl.getUniformLocation(roomProg,"uCam"),camPos);
+    const aPos=gl.getAttribLocation(roomProg,"aPos"), aNor=gl.getAttribLocation(roomProg,"aNor");
+    gl.enableVertexAttribArray(aPos); gl.enableVertexAttribArray(aNor);
+    const uBase=gl.getUniformLocation(roomProg,"uBase"), uEmis=gl.getUniformLocation(roomProg,"uEmis");
+    for(const B of batches){
+      gl.bindBuffer(gl.ARRAY_BUFFER,B.posBuf); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,B.norBuf); gl.vertexAttribPointer(aNor,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.idxBuf);
+      gl.uniform3fv(uBase,B.base); gl.uniform3fv(uEmis,B.emis);
+      gl.drawElements(gl.TRIANGLES,B.count,gl.UNSIGNED_INT,0);
+    }
+    gl.disableVertexAttribArray(aNor);
+    if(pt){
+      gl.useProgram(ptProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
+      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),0.016);
+      gl.uniform1f(gl.getUniformLocation(ptProg,"uH"),canvas.height);
+      const pPos=gl.getAttribLocation(ptProg,"aPos"), pCol=gl.getAttribLocation(ptProg,"aCol");
+      gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,pt.pos,gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(pPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
+      gl.vertexAttribPointer(pCol,3,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.POINTS,0,pt.n);
+      gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
+    }
+  }
+
+  function applyStage(p){
+    roomProgressValue=p;
+    stage.style.setProperty("--room-progress",p.toFixed(4));
+    stage.classList.toggle("room-entered",p>.3);
+    stage.classList.toggle("room-deep",p>.72);
+  }
+  function readTarget(){
+    const rect=stage.getBoundingClientRect();
+    const travel=Math.max(1,rect.height-innerHeight);
+    target=clamp01(-rect.top/travel);
+  }
+  function tick(now){
+    raf=null;
+    if(destroyed||!visible||document.hidden||!glReady) return;
+    const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
+    readTarget();
+    // damping frame-rate independent; scroll pelan/cepat mengubah
+    // kecepatan sudut, berhenti menahan sudut, scroll naik membalik.
+    const k=1-Math.exp(-dt*4.2);
+    let step=(target-current)*k;
+    const maxStep=.16*dt; // maks ~58 derajat/detik: tidak pusing, tidak lompat
+    step=Math.max(-maxStep,Math.min(maxStep,step));
+    current+=step;
+    if(Math.abs(target-current)<.0002) current=target;
+    applyStage(current);
+    stepParticles(dt,now);
+    draw();
+    if(current!==target || pointer) raf=requestAnimationFrame(tick);
+    else raf=requestAnimationFrame(tick); // partikel pulang tetap perlu frame
+  }
+  function requestTick(){
+    if(destroyed||raf||!visible||document.hidden||!glReady) return;
+    last=performance.now(); raf=requestAnimationFrame(tick);
+  }
+
+  function fallback(){
+    if(destroyed||fallbackDone) return; fallbackDone=true;
+    stage.classList.remove("gl-ready");
+    initHeroParticles(); initRoomScroll();
+  }
+
+  async function load(){
+    const res=await fetch("assets/ruang3d/ruang-dpt.glb");
+    if(!res.ok) throw new Error("glb "+res.status);
+    const total=+res.headers.get("content-length")||0;
+    let buf;
+    if(res.body && res.body.getReader){
+      const reader=res.body.getReader(); const chunks=[]; let got=0;
+      for(;;){ const {done,value}=await reader.read(); if(done) break;
+        chunks.push(value); got+=value.length;
+        loadState.done=total?Math.min(96,got/total*96):Math.min(96,got/40000); }
+      buf=new Uint8Array(got); let o=0;
+      for(const c of chunks){ buf.set(c,o); o+=c.length; }
+      buf=buf.buffer;
+    } else buf=await res.arrayBuffer();
+    const dv=new DataView(buf);
+    if(dv.getUint32(0,true)!==0x46546C67) throw new Error("bukan GLB");
+    const jlen=dv.getUint32(12,true);
+    const g=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jlen)));
+    let bin=null, off=20+jlen;
+    while(off<buf.byteLength){ const len=dv.getUint32(off,true), type=dv.getUint32(off+4,true);
+      if(type===0x004E4942) bin=buf.slice(off+8,off+8+len);
+      off+=8+len; }
+    if(!bin) throw new Error("GLB tanpa BIN");
+    buildRoom(g,bin);
+    const img=new Image();
+    await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src="logo-dpt.webp"; });
+    buildParticles(img);
+    loadState.done=100;
+  }
+
+  load().then(()=>{
+    if(destroyed) return;
+    glReady=true;
+    stage.classList.add("gl-ready");
+    readTarget(); current=reduced?0:target; applyStage(current);
+    draw();
+    if(reduced) return; // statis: satu frame depan, tanpa orbit scroll
+    const io=new IntersectionObserver(en=>{ visible=en[0].isIntersecting; requestTick(); },{threshold:0});
+    io.observe(stage);
+    addEventListener("scroll",requestTick,{passive:true});
+    addEventListener("resize",requestTick);
+    addEventListener("pointermove",onMove,{passive:true});
+    document.addEventListener("visibilitychange",requestTick);
+    roomGLCleanup=()=>{
+      destroyed=true; io.disconnect();
+      if(raf) cancelAnimationFrame(raf);
+      removeEventListener("scroll",requestTick);
+      removeEventListener("resize",requestTick);
+      removeEventListener("pointermove",onMove);
+      document.removeEventListener("visibilitychange",requestTick);
+      roomProgressValue=0;
+    };
+    requestTick();
+  }).catch(()=>{ loadState.done=100; fallback(); });
+
+  canvas.addEventListener("webglcontextlost",e=>{ e.preventDefault(); glReady=false; fallback(); });
+  roomGLCleanup=()=>{ destroyed=true; if(raf) cancelAnimationFrame(raf); roomProgressValue=0; };
+}
+
 /* ================= gerbang loading sampai masuk beranda ================= */
 (function loader(){
   const fill = $("#loaderFill"), pct = $("#loaderPct"), box = $("#loader");
@@ -972,9 +1351,9 @@ function initRoomScroll(){
   const startedAt = performance.now();
   const iv = setInterval(() => {
     p = Math.min(100, p + Math.random()*11 + 4);
-    // Bar mengikuti kesiapan frame ruangan yang sebenarnya: Masuk baru
-    // muncul sesudah 92 frame ter-preload, kecuali lewat 8 detik
-    // (frame lama tetap ditahan saat scroll, jadi tetap aman).
+    // Bar mengikuti kesiapan ruangan WebGL (unduh GLB) yang sebenarnya:
+    // Masuk baru muncul sesudah model siap, kecuali lewat 8 detik
+    // (fallback frame lama tetap aman bila model belum/gagal dimuat).
     const st = window.__dptRoomFrames;
     const real = st ? st.done/st.total : 1;
     const timedOut = performance.now()-startedAt > 8000;
