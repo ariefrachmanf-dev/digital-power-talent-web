@@ -1575,9 +1575,9 @@ body.panel-open .scene-intro-btn{pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){.scene-intro{transition:none}}
 
-/* ===== enampart: satu putaran 360 = enam bab tulisan =====
-   Pusat part 0/60/120/180/240/300 derajat, crossfade di batas
-   30/90/150/210/270/330. Teks di zona golden berlawanan logo:
+/* ===== empatbab: satu putaran 360 = empat bab tulisan =====
+   Pusat bab 0/90/180/270 derajat, transisi sequential di batas
+   45/135/225. Teks di zona golden berlawanan logo:
    --part-shift 0 = kiri (tepi kanan 38,2%), 1 = kanan (tepi
    kiri 61,8%); saat logo melewati tengah teks meluncur sambil
    memudar (--part-fade) agar tidak pernah menutupi logo. */
