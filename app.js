@@ -694,9 +694,13 @@ function initHeroParticles(){
       const green=data[i+1]>data[i]+18, red=data[i]>data[i+1]+45;
       if(green===red) continue;
       const h1=hash(x,y), h2=hash(y,x+17);
-      points.push({hx:x/sw-.5,hy:y/sh-.5,red,
-        size:grid===2?1.05:0.95,alpha:0.88,
-        hopPhase:h1,hopFreq:0.55+0.80*h2,hopAmp:2.2+3.4*h1,
+      const tall=h2>0.88; // sebagian kecil melompat lebih tinggi
+      points.push({hx:x/sw-.5+(h1-.5)*0.004,hy:y/sh-.5+(h2-.5)*0.004,red,
+        size:(grid===2?0.62:0.55)*(0.7+0.65*h1),
+        alpha:0.55+0.42*h2,bright:0.78+0.34*h1,
+        hopPhase:h1,hopFreq:0.45+0.85*h2,
+        hopAmp:tall?6.5+4.5*h1:2.8+3.8*h1,
+        hopDuty:0.26+0.20*h2,
         hopDir:h2*Math.PI*2});
     }
     return points.length>=80;
@@ -729,9 +733,9 @@ function initHeroParticles(){
     const logoX=v=>ox+v*scale*0.84, logoY=v=>oy+v*scale*0.858;
     const hopOf=p=>{
       if(reduced) return [0,0];
-      const cycle=(now/1000*p.hopFreq+p.hopPhase)%1, duty=0.36;
+      const cycle=(now/1000*p.hopFreq+p.hopPhase)%1, duty=p.hopDuty;
       if(cycle>=duty) return [0,0]; // mendarat/istirahat antar-lompatan
-      const arc=Math.sin(Math.PI*cycle/duty);
+      const arc=Math.pow(Math.sin(Math.PI*cycle/duty),0.8);
       return [Math.cos(p.hopDir)*p.hopAmp*0.42*arc,-p.hopAmp*arc];
     };
     ctx.clearRect(0,0,W,H);
@@ -740,7 +744,10 @@ function initHeroParticles(){
     for(const p of points){
       const hop=hopOf(p);
       ctx.globalAlpha=p.alpha;
-      ctx.fillStyle=p.red ? "#f5332e" : "#1fd16b";
+      // kecerahan per titik, hue tetap murni terpisah
+      ctx.fillStyle=p.red
+        ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
+        : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       ctx.beginPath();
       ctx.arc(logoX(p.hx)+hop[0], logoY(p.hy)+hop[1], p.size, 0, Math.PI*2);
       ctx.fill();
@@ -1237,14 +1244,26 @@ function initRoomStage(){
   const ptProg = program(
     `attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aDot;
      uniform mat4 uMVP; uniform float uSize; uniform float uH;
+     uniform float uCamDist;
      varying vec3 vCol; varying float vAlpha;
-     void main(){ vCol=aCol; vAlpha=aDot.y; vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
-       gl_PointSize=clamp(uSize*aDot.x*uH/max(0.4,-mv.z),1.0,10.0); }`,
+     void main(){ vec4 mv=uMVP*vec4(aPos,1.0); gl_Position=mv;
+       // Peneduh kedalaman: titik terdekat kamera paling terang &
+       // pekat, yang jauh meredup. Dari sisi D merah, merah dekat
+       // mendominasi; hijau jauh hanya mengintip redup di celah.
+       float rel=-mv.z-uCamDist; // <0 lebih dekat dari pusat logo
+       float shade=clamp(1.06-rel*0.85,0.30,1.14);
+       vCol=aCol*shade;
+       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0);
+       gl_PointSize=clamp(uSize*aDot.x*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
      void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
        if(d>0.25) discard;
-       float soft=smoothstep(0.25,0.04,d);
-       gl_FragColor=vec4(vCol,vAlpha*soft); }`);
+       // sprite bulat: inti pekat kecil + tepi lembut sempit,
+       // celah antar titik tetap terlihat (bukan blok solid)
+       float core=smoothstep(0.25,0.10,d);
+       float alpha=vAlpha*(0.30+0.70*core);
+       if(alpha<0.30) discard; // alpha-test: tepi pudar tidak menulis depth
+       gl_FragColor=vec4(vCol,alpha); }`);
 
   /* Rerumputan natural = bilah pita melengkung 3 segmen (bukan
      segitiga jarum): lebar pangkal bervariasi, meruncing lembut
@@ -1683,8 +1702,10 @@ function initRoomStage(){
     const hgt = LOGO_BASE_W*bh/bw;
     const hash=(a,b,c)=>{ const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453;
       return s-Math.floor(s); };
-    // Dua warna murni saja, tanpa variasi brightness yang mengotori zona.
+    // Dua hue murni terpisah; kecerahan per titik bervariasi dalam
+    // hue-nya sendiri, tidak pernah tercampur jadi cokelat.
     const GREEN=[0.12,0.82,0.42], RED=[0.96,0.20,0.18];
+    const stepX=LOGO_BASE_W*LOGO_SLIM_X/(bw/grid), stepY=hgt*LOGO_TALL_Y/(bh/grid);
     for(let y=y0;y<=y1;y+=grid) for(let x=x0;x<=x1;x+=grid){
       const i=(y*sw+x)*4; if(data[i+3]<=165) continue;
       // Klasifikasi tegas dari warna asli; piksel ambigu anti-alias
@@ -1692,20 +1713,29 @@ function initRoomStage(){
       const green=data[i+1]>data[i]+18, red=data[i]>data[i+1]+45;
       if(green===red) continue;
       if(red) redCount+=layers.length; else greenCount+=layers.length;
-      const lx=((x-x0)/bw-.5)*LOGO_BASE_W*LOGO_SLIM_X;
-      const ly=(.5-(y-y0)/bh)*hgt*LOGO_TALL_Y;
+      const lx0=((x-x0)/bw-.5)*LOGO_BASE_W*LOGO_SLIM_X;
+      const ly0=(.5-(y-y0)/bh)*hgt*LOGO_TALL_Y;
       layers.forEach((lz,li)=>{
+        const h1=hash(x,y,li), h2=hash(y,x,li+9), h3=hash(x+31,y+7,li+3);
+        // jitter mikro memecah grid teratur: tepi glyph bergerigi debu
+        const lx=lx0+(h1-.5)*stepX*0.85, ly=ly0+(h2-.5)*stepY*0.85;
         home.push(LOGO.x+lx*LOGO.scale,LOGO.y+ly*LOGO.scale,LOGO.z+lz*LOGO.scale);
         local.push(lx,ly,lz);
-        const h1=hash(x,y,li), h2=hash(y,x,li+9), h3=hash(x+31,y+7,li+3);
-        const depth=1-Math.abs(li-2)/2; // 0 tepi lapis, 1 tengah
+        const depth=1-Math.abs(li-2)/2; // 0 lapis luar, 1 tengah
         const c=red?RED:GREEN;
-        col.push(c[0],c[1],c[2]);
-        // titik debu lebih kecil; kedalaman hanya lewat alpha/ukuran
-        dot.push(0.50+0.38*h1+0.16*depth, 0.58+0.30*depth+0.10*h2);
+        // lapis luar sedikit lebih terang, tengah lebih teduh:
+        // volume ekstrusi terbaca, bukan slab datar
+        const bright=(0.74+0.38*h3)*(1.06-0.20*depth);
+        col.push(c[0]*bright,c[1]*bright,c[2]*bright);
+        // titik jauh lebih kecil dari jarak antar titik: ada celah
+        dot.push(0.36+0.34*h1+0.08*depth, 0.62+0.34*h2);
         phase.push(h1*6.283);
-        // hop: fase, frekuensi, amplitudo, arah geser mikro per titik
-        hop.push(h3,0.55+0.80*h2,0.010+0.016*h1,h2*Math.PI*2);
+        // hop: fase, frekuensi, amplitudo, arah. Sebagian kecil
+        // (±12%) melompat jauh lebih tinggi dari kawanannya.
+        const tall=h3>0.88;
+        hop.push(h3,0.45+0.85*h2,
+                 tall?0.052+0.034*h1:0.016+0.022*h1,
+                 h2*Math.PI*2);
       });
     }
     const n=home.length/3;
@@ -1754,9 +1784,11 @@ function initRoomStage(){
       // Titik debu berloncatan seperti kutu: tiap titik punya siklus
       // lompat sendiri (naik busur, geser mikro, mendarat, istirahat
       // sebentar), bukan gelombang halus dan bukan kelap-kelip.
-      const hi=i*4, cycle=(tS*pt.hop[hi+1]+pt.hop[hi])%1, duty=0.36;
+      const hi=i*4, cycle=(tS*pt.hop[hi+1]+pt.hop[hi])%1;
+      const duty=0.26+0.20*((pt.phase[i]*1.137)%1); // jeda diam beda-beda
       if(cycle<duty){
-        const arc=Math.sin(Math.PI*cycle/duty), amp=pt.hop[hi+2]*LOGO.scale;
+        const arc=Math.pow(Math.sin(Math.PI*cycle/duty),0.8),
+              amp=pt.hop[hi+2]*LOGO.scale;
         ly+=amp*arc;
         lx+=Math.cos(pt.hop[hi+3])*amp*0.42*arc;
         lz+=Math.sin(pt.hop[hi+3])*amp*0.42*arc;
@@ -1884,7 +1916,8 @@ function initRoomStage(){
       // titik ikut mengecil sebanding logo agar massa tetap padat
       // tetapi tidak menggumpal pada glyph yang lebih ramping
       gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),
-                   0.0115*Math.pow(LOGO.scale,0.65));
+                   0.0098*Math.pow(LOGO.scale,0.65));
+      gl.uniform1f(gl.getUniformLocation(ptProg,"uCamDist"),dist);
       gl.uniform1f(gl.getUniformLocation(ptProg,"uH"),canvas.height);
       const pPos=gl.getAttribLocation(ptProg,"aPos"), pCol=gl.getAttribLocation(ptProg,"aCol");
       const pDot=gl.getAttribLocation(ptProg,"aDot");
@@ -1897,13 +1930,16 @@ function initRoomStage(){
       gl.vertexAttribPointer(pCol,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.dotBuf);
       gl.vertexAttribPointer(pDot,2,gl.FLOAT,false,0,0);
-      // alpha lembut per titik; depth test tetap (rumput foreground
-      // bisa menutupi), tanpa tulis depth agar lapis glyph menyatu.
+      // OKLUSI BENAR: depth test + depth write menyala, jadi titik
+      // terdekat kamera menutupi yang jauh apa pun urutan gambarnya.
+      // (Dulu depthMask(false): semua lapis tercampur alpha dan sisi
+      // jauh ikut mendominasi.) Alpha-test di shader membuang tepi
+      // pudar sebelum menulis depth, jadi tidak ada halo kotak.
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.drawArrays(gl.POINTS,0,pt.n);
+      gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
+      gl.drawArrays(gl.POINTS,0,pt.n);
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
       gl.disableVertexAttribArray(pDot);
