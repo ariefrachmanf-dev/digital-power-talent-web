@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101headeremotion">
+<link rel="stylesheet" href="styles.css?v=20270101headermenu">
 </head>
 <body>
 <div id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
@@ -50,9 +50,17 @@
   </a>
 
   <nav class="main-nav" id="mainNav" aria-label="Navigasi utama">
+    <a href="#/" data-nav="home" data-i18n="navHome">Beranda</a>
+    <a href="#/jelajahi" data-nav="jelajahi" data-i18n="navExplore">Jelajahi</a>
     <a href="#/tentang" data-nav="tentang" data-i18n="navAboutShort">Tentang</a>
     <a href="#/layanan" data-nav="layanan" data-i18n="navServices">Layanan</a>
+    <a href="#/produk-jasa" data-nav="produk" data-i18n="navProductsShort">Produk</a>
+    <a href="#/blog" data-nav="blog" data-i18n="navBlog">Blog</a>
+    <a href="#/faq" data-nav="faq" data-i18n="navFaq">FAQ</a>
     <a href="#/kontak" data-nav="kontak" data-i18n="navContact">Kontak</a>
+    <a href="https://app.digitalpowertalent.com/job-vacancies" target="_blank" rel="noopener" data-i18n="navCareer">Karier</a>
+    <a href="#/daftar-minat" data-nav="minat" data-i18n="navInterest">Minat</a>
+    <a href="#/info" data-nav="info" data-i18n="navInfo">Info &amp; Legal</a>
   </nav>
 
   <div class="header-actions">
@@ -89,19 +97,6 @@
     <button class="panel-close" id="panelClose" type="button" aria-label="Tutup panel">&#10005;</button>
     <div class="panel-body" id="panelBody" tabindex="-1"></div>
   </aside>
-  <nav class="dock" aria-label="Navigasi utama satu layar">
-    <a href="#/" data-nav="home">Beranda</a>
-    <a href="#/jelajahi" data-nav="jelajahi">Jelajahi</a>
-    <a href="#/tentang" data-nav="tentang">Tentang</a>
-    <a href="#/layanan" data-nav="layanan">Layanan</a>
-    <a href="#/produk-jasa" data-nav="produk">Produk</a>
-    <a href="#/blog" data-nav="blog">Blog</a>
-    <a href="#/faq" data-nav="faq">FAQ</a>
-    <a href="#/kontak" data-nav="kontak">Kontak</a>
-    <a href="https://app.digitalpowertalent.com/job-vacancies" target="_blank" rel="noopener">Karier</a>
-    <a href="#/daftar-minat" data-nav="minat">Minat</a>
-    <a href="#/info" data-nav="info">Info &amp; Legal</a>
-  </nav>
 </main>
 
 <footer class="site-footer">
@@ -171,6 +166,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=20270101headeremotion"></script>
+<script src="app.js?v=20270101headermenu"></script>
 </body>
 </html>

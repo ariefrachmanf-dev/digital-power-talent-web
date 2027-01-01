@@ -43,10 +43,10 @@ const ARTICLES = [
 ];
 
 const I18N = {
-  id:{navHome:"Beranda",navAbout:"Tentang Kami",navAboutShort:"Tentang",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
+  id:{navHome:"Beranda",navExplore:"Jelajahi",navProductsShort:"Produk",navFaq:"FAQ",navInterest:"Minat",navInfo:"Info & Legal",navAbout:"Tentang Kami",navAboutShort:"Tentang",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
     footerTag:"Mitra transformasi digital untuk fundraising, marketing, dan solusi IT yang amanah, terukur, dan berdampak.",footerServices:"Layanan",footerCompany:"Perusahaan",footerContact:"Kontak",footerHours:"Senin–Jumat, 09.00–17.00 WIB",legalTerms:"Syarat & Ketentuan",legalPrivacy:"Kebijakan Privasi",
     chatSub:"Jawaban cepat seputar layanan kami",chatSend:"Kirim",},
-  en:{navHome:"Home",navAbout:"About Us",navAboutShort:"About",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
+  en:{navHome:"Home",navExplore:"Explore",navProductsShort:"Products",navFaq:"FAQ",navInterest:"Interest",navInfo:"Info & Legal",navAbout:"About Us",navAboutShort:"About",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
     footerTag:"Your digital transformation partner for fundraising, marketing, and IT solutions that are trustworthy, measurable, and impactful.",footerServices:"Services",footerCompany:"Company",footerContact:"Contact",footerHours:"Monday–Friday, 09.00–17.00 WIB",legalTerms:"Terms & Conditions",legalPrivacy:"Privacy Policy",
     chatSub:"Quick answers about our services",chatSend:"Send"}
 };
@@ -495,6 +495,8 @@ function render(){
   }
   body.classList.remove("view-enter"); void body.offsetWidth; body.classList.add("view-enter");
   $$("[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
+  const activeNav=$("#mainNav a.active");
+  if(activeNav && $("#mainNav").scrollWidth>$("#mainNav").clientWidth) activeNav.scrollIntoView({block:"nearest",inline:"center",behavior:"smooth"});
   closeMenu();
   bindView(); initReveal(); initCounters(); initRoomStage();
 }
@@ -1711,12 +1713,12 @@ function initRoomStage(){
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
     degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.17*360};
   stage.addEventListener("wheel",e=>{
-    if(e.target.closest(".panel,.dock,.chat-panel")) return;
+    if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
   },{passive:false});
   let dragX=null;
   stage.addEventListener("pointerdown",e=>{
-    if(e.target.closest("button,a,.dock")) return;
+    if(e.target.closest("button,a,.main-nav")) return;
     dragX=e.clientX; stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener("pointermove",e=>{

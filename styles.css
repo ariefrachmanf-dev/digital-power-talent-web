@@ -1146,3 +1146,57 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 @media(max-width:480px){
   .site-header .lang-btn{display:none}
 }
+
+/* ===== headermenu: isi dock pindah ke header, dock bawah dihapus =====
+   Wordmark kiri, menu lengkap 11 item di tengah (pil gelap transparan,
+   item aktif pil hijau seperti dock lama), bahasa/tema/pil kanan.
+   Layar sempit: menu turun jadi baris kedua yang bisa digeser horizontal. */
+.site-header .main-nav{
+  gap:2px;padding:5px;border-radius:99px;max-width:100%;
+  background:rgba(2,20,13,.55);border:1px solid rgba(201,247,220,.25);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 18px 42px rgba(0,0,0,.28);
+  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  overscroll-behavior-x:contain;scroll-padding-inline:12px}
+.site-header .main-nav::-webkit-scrollbar{display:none}
+.site-header .main-nav a{
+  flex:none;font-size:13px;letter-spacing:0;text-transform:none;
+  padding:9px 13px;border-radius:99px;color:#eafff2;text-shadow:none}
+.site-header .main-nav a::after{display:none}
+.site-header .main-nav a:hover{background:rgba(255,255,255,.12);color:#fff}
+.site-header .main-nav a.active{background:var(--green);color:#fff}
+.site-header .main-nav a:focus-visible{outline:2px solid #54e39a;outline-offset:2px}
+/* dock bawah sudah tidak ada: panel/chat/petunjuk turun ke tepi bawah */
+.panel{bottom:24px}
+.chat-fab{bottom:24px}
+.chat-panel{bottom:98px;max-height:calc(100dvh - 122px)}
+.toast{bottom:32px}
+.room-scroll-cue{bottom:30px}
+.room-copy{bottom:56px}
+@media(max-width:1799px){
+  .site-header .brand-text{display:none}
+  .site-header .header-actions{gap:clamp(12px,1.6vw,28px)}
+}
+@media(max-width:1639px){
+  .site-header,.site-header.scrolled{
+    height:auto;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"brand actions" "nav nav";
+    row-gap:8px;padding:10px clamp(16px,4vw,48px) 12px}
+  .site-header .brand{grid-area:brand}
+  .site-header .header-actions{grid-area:actions}
+  .site-header .main-nav{grid-area:nav;justify-self:center}
+  .panel{top:152px}
+  .room-welcome{top:max(158px,17svh)}
+}
+@media(max-width:820px){
+  .site-header,.site-header.scrolled{padding:8px 14px 10px;row-gap:6px}
+  .site-header .main-nav{display:flex!important;justify-self:stretch}
+  .site-header .main-nav a{font-size:12px;padding:8px 11px}
+  .panel{top:140px;bottom:16px}
+  .room-welcome{top:max(146px,17svh)}
+  .chat-fab{bottom:16px}
+  .chat-panel{bottom:88px;max-height:calc(100dvh - 112px)}
+  .room-scroll-cue{bottom:22px}
+}
+@media(max-width:1639px){.site-header .brand-text{display:inline}}
+@media(max-width:820px){.site-header .brand-text{display:none}}
