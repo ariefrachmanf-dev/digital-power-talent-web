@@ -990,123 +990,146 @@ function initRoomStage(){
     gl.attachShader(p,shader(gl.VERTEX_SHADER,vs)); gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));
     gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error("link"); return p; }
 
+  /* Latar = geometri ring 360 sungguhan yang di-raycast per piksel:
+     bintang/awan pada arah langit, dua ring pegunungan + ring pohon
+     mengelilingi logo pada radius berbeda, bidang air perspektif
+     dengan refleksi. Kamera mengorbit -> tiap lapis bergeser beda
+     kecepatan/skala, dan sisi belakang menampilkan pemandangan lain
+     (ridge fungsi azimuth periodik), bukan gambar sama digeser. */
   const bgProg = program(
-    `attribute vec2 aPos; varying vec2 vUv;
-     void main(){ vUv=aPos; gl_Position=vec4(aPos,0.999,1.0); }`,
-    `precision highp float; varying vec2 vUv;
-     uniform float uAng; uniform float uTime; uniform float uAsp;
+    `attribute vec2 aPos; varying vec2 vNdc;
+     void main(){ vNdc=aPos; gl_Position=vec4(aPos,0.999,1.0); }`,
+    `precision highp float; varying vec2 vNdc;
+     uniform vec3 uCam; uniform vec3 uFwd; uniform vec3 uRight; uniform vec3 uUp;
+     uniform float uTan; uniform float uAsp; uniform float uTime;
+     uniform vec4 uDucks[3];
+     const float WATER_Y=-0.85;
      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+     float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
      float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
      float fbm(vec2 p){ float v=0.0,a=0.5;
        for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(17.3,9.1); a*=0.5; } return v; }
-     float ridge(float x,float seed){
-       return 0.55*pow(abs(sin(x*1.7+seed)),0.65)+0.30*pow(abs(sin(x*3.9+seed*2.7)),0.7)
-             +0.16*abs(sin(x*8.3+seed*5.1))+0.07*noise(vec2(x*14.0,seed)); }
-
+     // ridge periodik terhadap azimuth: mulus mengelilingi 360, beda tiap sisi
+     float ridge(float th,float seed){
+       return 0.58+0.27*sin(th*3.0+seed)+0.21*sin(th*5.0+seed*2.7)
+             +0.15*sin(th*9.0+seed*5.1)+0.09*sin(th*17.0+seed*9.3)
+             +0.045*sin(th*29.0+seed*3.7); }
+     // jarak ray ke silinder radius R (kamera di dalam ring), -1 bila tidak kena
+     float ringT(vec3 o,vec3 d,float R){
+       float b=dot(o.xz,d.xz); float c=dot(o.xz,o.xz)-R*R;
+       float disc=b*b-c; if(disc<0.0) return -1.0;
+       float t=-b+sqrt(disc); return t>0.0?t:-1.0; }
+     // tinggi puncak ring pada titik kena; -999 bila ray lewat di atasnya
+     float ringTop(vec3 o,vec3 d,float R,float amp,float seed,float jag){
+       float t=ringT(o,d,R); if(t<0.0) return -999.0;
+       vec3 hit=o+d*t;
+       float th=atan(hit.x,-hit.z);
+       float top=WATER_Y+ridge(th,seed)*amp
+                +jag*sin(th*90.0+seed*13.0)+jag*0.6*sin(th*173.0+seed*7.0);
+       return hit.y<top ? t : -999.0; }
+     vec3 skyColor(vec3 dir){
+       float e=clamp(dir.y,-0.2,1.0);
+       vec3 col=mix(vec3(0.07,0.52,0.37),vec3(0.008,0.065,0.045),
+                    pow(smoothstep(-0.02,0.75,e),0.62));
+       // cahaya horizon dari arah dunia tetap: berpindah sisi saat orbit
+       vec3 L=normalize(vec3(0.22,0.05,-1.0));
+       float g=max(dot(dir,L),0.0);
+       col+=vec3(0.10,0.55,0.36)*(pow(g,7.0)*0.55+pow(g,42.0)*0.65);
+       // bulan pucat di sisi berlawanan: penanda orientasi saat kamera ke belakang
+       vec3 Md=normalize(vec3(-0.52,0.40,0.75));
+       float md=dot(dir,Md);
+       col+=vec3(0.75,0.92,0.85)*smoothstep(0.9993,0.99965,md)*0.85;
+       col+=vec3(0.30,0.55,0.45)*pow(max(md,0.0),180.0)*0.35;
+       // aksen merah hemat: cahaya jauh tetap di dunia
+       vec3 Rd=normalize(vec3(0.62,0.015,-0.78));
+       float rd=max(dot(dir,Rd),0.0);
+       col+=vec3(0.85,0.16,0.12)*pow(rd,900.0)*0.9;
+       col+=vec3(0.55,0.08,0.06)*pow(rd,90.0)*0.16;
+       return col; }
      float duckShape(vec2 q){
        float body=length(q/vec2(0.95,0.40))-1.0;
        float head=length((q-vec2(0.78,0.48))/vec2(0.30,0.32))-1.0;
        float neck=length((q-vec2(0.58,0.24))/vec2(0.30,0.42))-1.0;
        float beak=length((q-vec2(1.08,0.44))/vec2(0.30,0.11))-1.0;
        float tail=length((q-vec2(-0.88,0.20))/vec2(0.38,0.20))-1.0;
-       return min(body,min(head,min(neck,min(beak,tail))));
-     }
-     float duckAt(vec2 p,vec2 c,float sc,float dir){
-       vec2 q=(p-c)/sc; q.x*=dir;
-       return smoothstep(0.06,-0.06,duckShape(q));
-     }
+       return min(body,min(head,min(neck,min(beak,tail)))); }
      void main(){
-       vec2 p=vUv; p.x*=uAsp;
-       float horizon=-0.18;
-       float par=sin(uAng);            // parallax mengikuti orbit kamera
-       float parY=cos(uAng*2.0)*0.012;
-       // langit: hijau malam dalam -> teal di horizon
-       float skyT=smoothstep(1.0,horizon,p.y);
-       vec3 col=mix(vec3(0.008,0.07,0.05),vec3(0.02,0.23,0.165),pow(skyT,1.6));
-       col=mix(col,vec3(0.07,0.55,0.39),pow(skyT,7.0)*0.9);
-       // cahaya horizon di belakang logo
-       float glow=exp(-pow((p.x-par*0.10)*1.15,2.0))*exp(-abs(p.y-horizon)*3.4);
-       col+=vec3(0.10,0.55,0.36)*glow*0.55;
-       // aksen merah hemat: titik cahaya jauh di kanan horizon
-       float redD=length(vec2(p.x-(0.95+par*0.05),p.y-(horizon+0.035)));
-       col+=vec3(0.85,0.16,0.12)*exp(-redD*redD*900.0)*0.8;
-       col+=vec3(0.55,0.08,0.06)*exp(-redD*redD*60.0)*0.18;
-       // bintang (parallax paling jauh, kelip sangat halus)
-       vec2 sp=vec2(p.x+par*0.03,p.y)*vec2(90.0,90.0);
-       vec2 cell=floor(sp); float h=hash(cell);
-       vec2 fp=fract(sp)-0.5;
-       float star=smoothstep(0.10,0.0,length(fp))*step(0.965,h);
+       vec3 dir=normalize(uFwd+uRight*(vNdc.x*uTan*uAsp)+uUp*(vNdc.y*uTan));
+       vec3 col=skyColor(dir);
+       // bintang pada bola langit: lapis terjauh, nyaris diam
+       vec3 sp=dir*70.0; vec3 cell=floor(sp); float h=hash3(cell);
+       float star=step(0.9975,h)*smoothstep(0.02,0.30,dir.y);
        star*=0.55+0.45*sin(uTime*0.7+h*40.0);
-       col+=vec3(0.85,1.0,0.92)*star*smoothstep(horizon+0.05,0.55,p.y)*0.8;
-       // awan/kabut tinggi gelap
-       float cloud=fbm(vec2(p.x*1.4+par*0.06+uTime*0.004,p.y*2.6));
-       col=mix(col,vec3(0.01,0.09,0.065),smoothstep(0.45,0.85,cloud)*0.45*smoothstep(horizon,0.9,p.y));
-       // pegunungan berlapis (jauh -> dekat), parallax beda kedalaman
-       float m1=horizon+0.02+ridge(p.x*0.85+par*0.05+3.1,1.7)*0.27+parY;
-       col=mix(col,vec3(0.012,0.13,0.095),smoothstep(0.012,-0.012,p.y-m1));
-       float m2=horizon+0.005+ridge(p.x*1.15+par*0.11+8.4,4.2)*0.17+parY;
-       col=mix(col,vec3(0.006,0.075,0.055),smoothstep(0.010,-0.010,p.y-m2));
-       // garis pohon/karang gelap tepat di horizon, bergerigi halus
-       float tree=horizon+0.012+ridge(p.x*3.4+par*0.20+1.3,7.9)*0.075
-                  +0.018*noise(vec2(p.x*46.0+par*9.0,3.0));
-       float treeMask=smoothstep(0.006,-0.006,p.y-tree);
-       col=mix(col,vec3(0.002,0.028,0.020),treeMask);
-       // air di bawah horizon: refleksi langit/cahaya + riak
-       if(p.y<horizon){
-         float depth=horizon-p.y;
-         float ripple=sin(p.y*160.0+fbm(vec2(p.x*6.0,p.y*22.0-uTime*0.05))*9.0)*0.5+0.5;
-         vec3 water=mix(vec3(0.03,0.27,0.195),vec3(0.005,0.065,0.048),smoothstep(0.0,0.82,depth));
-         water+=vec3(0.08,0.45,0.30)*exp(-pow((p.x-par*0.10)*1.5,2.0))*exp(-depth*2.6)*0.5;
-         water+=vec3(0.5,0.07,0.05)*exp(-pow(p.x-(0.95+par*0.05),2.0)*160.0)*exp(-depth*3.0)*0.35;
-         // siluet pegunungan terpantul, terdistorsi riak
-         float rx=p.x+sin(p.y*90.0+uTime*0.35)*0.006*(0.3+depth);
-         float rm=horizon-0.01-ridge(rx*1.15+par*0.11+8.4,4.2)*0.10;
-         water=mix(water,vec3(0.004,0.05,0.038),smoothstep(-0.01,0.03,p.y-rm)*0.8);
-         float rt=horizon-0.012-ridge(rx*3.4+par*0.20+1.3,7.9)*0.035;
-         water=mix(water,vec3(0.001,0.02,0.015),smoothstep(-0.008,0.02,p.y-rt)*0.85);
-         water*=0.92+ripple*0.13;
-         water+=vec3(0.35,0.8,0.6)*pow(ripple,14.0)*exp(-depth*2.2)*0.10;
-         col=water;
+       col+=vec3(0.85,1.0,0.92)*star*0.75;
+       // awan/kabut tinggi pada proyeksi arah langit
+       vec2 cp=dir.xz/(abs(dir.y)+0.38)*1.15;
+       float cloud=fbm(cp+vec2(uTime*0.006,0.0));
+       col=mix(col,vec3(0.012,0.10,0.07),
+               smoothstep(0.45,0.85,cloud)*0.42*smoothstep(0.0,0.55,dir.y));
+       // kandidat permukaan terdekat: air, pohon, gunung dekat, gunung jauh
+       float tWater = dir.y<-0.0005 ? (WATER_Y-uCam.y)/dir.y : -1.0;
+       float tTree  = ringTop(uCam,dir,10.0,0.85,7.9,0.055);
+       float tM2    = ringTop(uCam,dir,16.0,3.1,4.2,0.02);
+       float tM1    = ringTop(uCam,dir,26.0,6.0,1.7,0.03);
+       float tBest=1e9; int kind=0; // 1 air 2 pohon 3 m2 4 m1
+       if(tM1>0.0&&tM1<tBest){ tBest=tM1; kind=4; }
+       if(tM2>0.0&&tM2<tBest){ tBest=tM2; kind=3; }
+       if(tTree>0.0&&tTree<tBest){ tBest=tTree; kind=2; }
+       if(tWater>0.0&&tWater<tBest){ tBest=tWater; kind=1; }
+       vec3 fogCol=vec3(0.05,0.30,0.22);
+       if(kind==4||kind==3||kind==2){
+         vec3 hit=uCam+dir*tBest;
+         float th=atan(hit.x,-hit.z);
+         vec3 base = kind==4 ? vec3(0.020,0.20,0.145)
+                   : kind==3 ? vec3(0.008,0.105,0.075)
+                             : vec3(0.002,0.032,0.023);
+         // gradasi vertikal + tekstur lereng/pohon dari azimuth dunia
+         float vgrad=clamp((hit.y-WATER_Y)/max(1.0,tBest*0.16),0.0,1.0);
+         base*=0.72+0.5*vgrad;
+         base*=0.9+0.2*noise(vec2(th*(kind==2?160.0:36.0),hit.y*2.2));
+         // kabut kedalaman: lapis jauh lebih pudar
+         float fog=1.0-exp(-tBest*0.020);
+         col=mix(base,fogCol,fog*0.72);
+       } else if(kind==1){
+         vec3 wp=uCam+dir*tBest;
+         // riak menggeser normal: refleksi hidup dan bergeser saat orbit
+         float n1=noise(wp.xz*1.7+vec2(uTime*0.10,uTime*0.06));
+         float n2=noise(wp.xz*4.3-vec2(uTime*0.07,0.0));
+         vec3 nrm=normalize(vec3((n1-0.5)*0.16+(n2-0.5)*0.07,1.0,(n2-0.5)*0.16));
+         vec3 refl=reflect(dir,nrm); refl.y=abs(refl.y);
+         vec3 reflCol=skyColor(refl);
+         // siluet pohon/gunung terpantul nyata dari titik air
+         if(ringTop(wp,refl,10.0,0.85,7.9,0.055)>0.0) reflCol=mix(reflCol,vec3(0.004,0.045,0.034),0.75);
+         else if(ringTop(wp,refl,16.0,3.1,4.2,0.02)>0.0) reflCol=mix(reflCol,vec3(0.010,0.09,0.065),0.6);
+         float fres=pow(1.0-max(dot(-dir,nrm),0.0),2.0);
+         vec3 deep=mix(vec3(0.012,0.13,0.095),vec3(0.003,0.045,0.034),
+                       clamp(tBest/22.0,0.0,1.0));
+         col=mix(deep,reflCol,0.30+0.62*fres);
+         float sparkle=pow(noise(wp.xz*9.0+vec2(0.0,uTime*0.25)),16.0);
+         col+=vec3(0.35,0.8,0.6)*sparkle*0.10;
+         col=mix(col,fogCol,(1.0-exp(-tBest*0.020))*0.55);
        }
-
-       // bebek siluet kecil berenang pelan + refleksi + riak halus
+       // bebek pada kedalaman nyata (posisi dunia diproyeksikan di JS)
+       vec2 ap=vec2(vNdc.x*uAsp,vNdc.y);
        for(int i=0;i<3;i++){
-         float fi=float(i);
-         float speed=0.028+fi*0.007;
-         float range=uAsp*2.0+1.2;
-         float dx=mod(uTime*speed+fi*1.73+0.6,range)-range*0.5;
-         float dy=horizon-0.30-fi*0.13+sin(uTime*0.9+fi*2.1)*0.006;
-         float sc=0.085-fi*0.014;
-         vec2 dc=vec2(dx+par*0.04,dy);
-         float rip=sin(length((p-dc)*vec2(1.0,2.6))*46.0-uTime*2.2)*0.5+0.5;
-         float ripMask=exp(-length((p-dc)*vec2(1.0,2.6))*7.0)*pow(rip,6.0);
-         col+=vec3(0.30,0.75,0.55)*ripMask*0.10;
-         vec2 rp=vec2(p.x+sin(p.y*90.0+uTime*0.8+fi)*0.005,
-                      dc.y-0.055*sc*10.0-(p.y-dc.y)*0.85);
-         col=mix(col,vec3(0.004,0.05,0.038),duckAt(rp,dc,sc,1.0)*0.35);
-         col=mix(col,vec3(0.002,0.022,0.016),duckAt(p,dc,sc,1.0)*0.94);
+         vec4 dk=uDucks[i]; if(dk.z<=0.0) continue;
+         vec2 c=vec2(dk.x*uAsp,dk.y);
+         vec2 q=(ap-c)/dk.z; q.x*=dk.w;
+         float rip=sin(length((ap-c)*vec2(1.0,2.6))/dk.z*7.0-uTime*2.4)*0.5+0.5;
+         float ripMask=exp(-length((ap-c)*vec2(1.0,2.6))/dk.z*1.15)*pow(rip,6.0);
+         col+=vec3(0.30,0.75,0.55)*ripMask*0.09;
+         vec2 rq=q; rq.y=-q.y-0.55;
+         col=mix(col,vec3(0.004,0.05,0.038),
+                 smoothstep(0.06,-0.06,duckShape(rq))*0.32);
+         col=mix(col,vec3(0.002,0.022,0.016),
+                 smoothstep(0.06,-0.06,duckShape(q))*0.95);
        }
-       // rerumputan tepi bawah, dua lapis, bergoyang lembut
-       for(int row=0;row<2;row++){
-         float fr=float(row);
-         float density=64.0-fr*22.0;
-         float gx=p.x*density+fr*37.0+par*(6.0-fr*3.0);
-         float id=floor(gx); float f=fract(gx)-0.5;
-         float hh=hash(vec2(id,fr*7.0));
-         float tall=(0.10+0.15*hh)*(0.72+0.55*abs(p.x)/max(uAsp,0.6))*(1.0-fr*0.28);
-         float t=(p.y+1.0)/max(tall,0.001);
-         float sway=sin(uTime*1.15+id*1.7+fr)*0.10*t*t;
-         float blade=step(hh,0.82)*step(0.0,t)*step(t,1.0)
-                    *smoothstep(0.20*(1.0-t)+0.03,0.0,abs(f-sway));
-         vec3 gcol=mix(vec3(0.002,0.030,0.020),vec3(0.02,0.16,0.10),t*(0.5+fr*0.3));
-         col=mix(col,gcol,blade*(0.96-fr*0.25));
-       }
-       // kabut horizon + vignette
-       col=mix(col,vec3(0.06,0.34,0.25),exp(-abs(p.y-horizon)*16.0)*0.20);
-       float vig=smoothstep(1.55,0.45,length(vec2(p.x*0.72,p.y+0.05)));
-       col*=0.42+0.58*vig;
+       // kabut horizon tipis + vignette
+       col=mix(col,fogCol,exp(-abs(dir.y)*22.0)*0.16);
+       float vig=smoothstep(1.55,0.45,length(vec2(vNdc.x*0.72,vNdc.y+0.05)));
+       col*=0.46+0.54*vig;
        gl_FragColor=vec4(col,1.0); }`);
   const bgBuf=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
@@ -1120,6 +1143,50 @@ function initRoomStage(){
     `precision mediump float; varying vec3 vCol;
      void main(){ vec2 c=gl_PointCoord-0.5; if(dot(c,c)>0.25) discard;
        gl_FragColor=vec4(vCol,1.0); }`);
+
+  /* Rerumputan = geometri bilah segitiga pada dua ring nyata:
+     ring foreground radius ~2,4 (di dalam jalur kamera, bergeser
+     paling cepat dan berlawanan arah saat orbit) + ring tepi air
+     radius ~9,6 di dekat garis pohon. Bergoyang di vertex shader. */
+  const grassProg = program(
+    `attribute vec3 aPos; attribute float aPhase; attribute float aShade;
+     uniform mat4 uMVP; uniform float uTime; varying float vShade; varying float vDist;
+     void main(){ vShade=aShade;
+       vec3 p=aPos;
+       vec2 tang=normalize(vec2(-p.z,p.x)+vec2(0.0001));
+       float sway=sin(uTime*1.25+aPhase)*0.055*aShade*aShade;
+       p.x+=tang.x*sway; p.z+=tang.y*sway;
+       vec4 mv=uMVP*vec4(p,1.0); vDist=-mv.z; gl_Position=mv; }`,
+    `precision mediump float; varying float vShade; varying float vDist;
+     void main(){
+       vec3 col=mix(vec3(0.002,0.028,0.019),vec3(0.03,0.20,0.125),vShade);
+       col=mix(col,vec3(0.05,0.30,0.22),(1.0-exp(-vDist*0.020))*0.6);
+       gl_FragColor=vec4(col,1.0); }`);
+  let grass = null;
+  function buildGrass(){
+    const mobile = innerWidth<680;
+    const pos=[], phase=[], shade=[];
+    let seed=1234567; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+    const rings=[{r:2.42,n:mobile?650:1150,hMin:0.55,hMax:1.08},
+                 {r:9.55,n:mobile?500:900, hMin:0.45,hMax:0.85}];
+    for(const ring of rings) for(let i=0;i<ring.n;i++){
+      const a=rnd()*Math.PI*2, r=ring.r+(rnd()-0.5)*0.55;
+      const bx=Math.sin(a)*r, bz=Math.cos(a)*r;
+      const tx=Math.cos(a), tz=-Math.sin(a);          // tangen ring
+      const w=0.016+rnd()*0.022;
+      const h=ring.hMin+rnd()*(ring.hMax-ring.hMin);
+      const lean=(rnd()-0.5)*0.22, ph=rnd()*6.283;
+      pos.push(bx-tx*w,-0.85,bz-tz*w,  bx+tx*w,-0.85,bz+tz*w,
+               bx+tx*lean,-0.85+h,bz+tz*lean);
+      phase.push(ph,ph,ph); shade.push(0,0,1);
+    }
+    grass={ n:pos.length/3, posBuf:gl.createBuffer(),
+            phaseBuf:gl.createBuffer(), shadeBuf:gl.createBuffer() };
+    const up=(buf,arr)=>{ gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW); };
+    up(grass.posBuf,pos); up(grass.phaseBuf,phase); up(grass.shadeBuf,shade);
+  }
+  buildGrass();
 
   let pt = null;          // partikel logo 3D
   const camPos = [0,0.55,3.6];
@@ -1229,18 +1296,56 @@ function initRoomStage(){
     resize();
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2; // 0 depan, .25 samping, .5 belakang, .75 samping, 1 depan
-    const rx=3.6, rz=3.6;
-    camPos[0]=LOGO.x+Math.sin(ang)*rx;
-    camPos[2]=LOGO.z+Math.cos(ang)*rz;
+    const rad=3.6+Math.cos(ang*2)*0.16; // jarak kamera bernapas: skala lapis berubah
+    camPos[0]=LOGO.x+Math.sin(ang)*rad;
+    camPos[2]=LOGO.z+Math.cos(ang)*rad;
     camPos[1]=0.55+Math.sin(ang*2)*0.12;
-    const mvp=M.mul(M.persp(0.96,asp,0.08,40), M.look(camPos,[LOGO.x,LOGO.y-0.05,LOGO.z],[0,1,0]));
+    const lookAt=[LOGO.x,LOGO.y-0.05,LOGO.z];
+    // basis kamera untuk raycast latar + horizon miring sangat tipis
+    let fwd=[lookAt[0]-camPos[0],lookAt[1]-camPos[1],lookAt[2]-camPos[2]];
+    const fl=Math.hypot(...fwd); fwd=fwd.map(v=>v/fl);
+    let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1;
+    right=right.map(v=>v/rl);
+    let up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2],
+            right[0]*fwd[1]-right[1]*fwd[0]];
+    const roll=Math.sin(ang)*0.021; // maks ~1,2 derajat
+    const cr=Math.cos(roll), sr=Math.sin(roll);
+    const rightR=right.map((v,i)=>v*cr+up[i]*sr);
+    const upR=up.map((v,i)=>v*cr-right[i]*sr);
+    const mvp=M.mul(M.persp(0.96,asp,0.08,60), M.look(camPos,lookAt,upR));
+    const nowS=reduced?0:performance.now()/1000;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.clearColor(0.004,0.035,0.024,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    // latar lanskap prosedural, parallax mengikuti sudut orbit
+    // latar ring 360: tiap lapis pada jarak nyata, parallax fisik
     gl.useProgram(bgProg);
-    gl.uniform1f(gl.getUniformLocation(bgProg,"uAng"),ang);
-    gl.uniform1f(gl.getUniformLocation(bgProg,"uTime"),reduced?0:performance.now()/1000);
-    gl.uniform1f(gl.getUniformLocation(bgProg,"uAsp"),asp);
+    const U=n=>gl.getUniformLocation(bgProg,n);
+    gl.uniform3fv(U("uCam"),camPos);
+    gl.uniform3fv(U("uFwd"),fwd);
+    gl.uniform3fv(U("uRight"),rightR);
+    gl.uniform3fv(U("uUp"),upR);
+    gl.uniform1f(U("uTan"),Math.tan(0.96/2));
+    gl.uniform1f(U("uAsp"),asp);
+    gl.uniform1f(U("uTime"),nowS);
+    // bebek berenang mengelilingi air pada radius nyata 5,6-7,3
+    const ducks=new Float32Array(12);
+    const duckCfg=[{r:5.6,sp:0.021,ph:2.4},{r:6.5,sp:-0.016,ph:4.6},{r:7.3,sp:0.013,ph:0.7}];
+    const project=(x,y,z)=>{
+      const cx=mvp[0]*x+mvp[4]*y+mvp[8]*z+mvp[12];
+      const cy=mvp[1]*x+mvp[5]*y+mvp[9]*z+mvp[13];
+      const cw=mvp[3]*x+mvp[7]*y+mvp[11]*z+mvp[15];
+      return cw>0.1 ? [cx/cw,cy/cw,cw] : null; };
+    duckCfg.forEach((d,i)=>{
+      const a=d.ph+nowS*d.sp;
+      const x=Math.sin(a)*d.r, z=Math.cos(a)*d.r;
+      const y=-0.85+0.10+Math.sin(nowS*0.9+i*2.1)*0.015;
+      const p=project(x,y,z); if(!p) return;
+      const ahead=project(x+Math.cos(a)*Math.sign(d.sp)*0.4,y,z-Math.sin(a)*Math.sign(d.sp)*0.4);
+      const dir=ahead&&ahead[0]<p[0] ? -1 : 1;
+      const dist=Math.hypot(x-camPos[0],z-camPos[2]);
+      const scale=Math.min(0.115,0.34/(dist*Math.tan(0.96/2)));
+      ducks.set([p[0],p[1],scale,dir],i*4);
+    });
+    gl.uniform4fv(U("uDucks"),ducks);
     const bPos=gl.getAttribLocation(bgProg,"aPos");
     gl.enableVertexAttribArray(bPos);
     gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
@@ -1248,6 +1353,26 @@ function initRoomStage(){
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disableVertexAttribArray(bPos);
     gl.enable(gl.DEPTH_TEST);
+    // rerumputan geometri ring (foreground + tepi air)
+    if(grass){
+      gl.useProgram(grassProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(grassProg,"uMVP"),false,mvp);
+      gl.uniform1f(gl.getUniformLocation(grassProg,"uTime"),nowS);
+      const gPos=gl.getAttribLocation(grassProg,"aPos");
+      const gPh=gl.getAttribLocation(grassProg,"aPhase");
+      const gSh=gl.getAttribLocation(grassProg,"aShade");
+      gl.enableVertexAttribArray(gPos); gl.enableVertexAttribArray(gPh);
+      gl.enableVertexAttribArray(gSh);
+      gl.bindBuffer(gl.ARRAY_BUFFER,grass.posBuf);
+      gl.vertexAttribPointer(gPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,grass.phaseBuf);
+      gl.vertexAttribPointer(gPh,1,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,grass.shadeBuf);
+      gl.vertexAttribPointer(gSh,1,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.TRIANGLES,0,grass.n);
+      gl.disableVertexAttribArray(gPos); gl.disableVertexAttribArray(gPh);
+      gl.disableVertexAttribArray(gSh);
+    }
     if(pt){
       gl.useProgram(ptProg);
       gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
