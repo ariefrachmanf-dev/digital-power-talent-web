@@ -988,3 +988,12 @@ body.entered main{animation:roomEnterJernih .95s var(--ease) both}
 .room-copy h2{text-shadow:0 1px 12px rgba(0,0,0,.55)}
 .room-welcome h1{text-shadow:0 1px 14px rgba(0,0,0,.6)}
 .room-welcome-sub{text-shadow:0 1px 10px rgba(0,0,0,.55)}
+
+/* ===== ruangbersih: kontras teks ruangan di atas meja terang ===== */
+/* Gradient gelap lokal lembut di belakang teks (tanpa kotak/tepi keras),
+   mengikuti sudut kiri-bawah tempat teks berada di semua sudut orbit. */
+.room-copy::before{content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:-46vw;bottom:-16vh;width:92vw;height:62vh;
+  background:radial-gradient(ellipse 58% 62% at 34% 78%,rgba(1,12,7,.72),rgba(1,12,7,.42) 46%,transparent 72%)}
+.room-copy p{color:#dcffec;text-shadow:0 1px 3px rgba(0,0,0,.85),0 2px 16px rgba(0,0,0,.65)}
+.room-copy h2{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85),0 3px 20px rgba(0,0,0,.65)}

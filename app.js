@@ -661,20 +661,18 @@ function initHeroParticles(){
     const octx=off.getContext("2d",{willReadFrequently:true});
     octx.drawImage(img,0,0,sw,sh);
     let data; try{ data=octx.getImageData(0,0,sw,sh).data; }catch{ return false; }
-    const raw=[];
-    for(let y=0;y<sh;y++) for(let x=0;x<sw;x++){
-      const i=(y*sw+x)*4, a=data[i+3];
-      if(a>90) raw.push({x:x/sw-.5,y:y/sh-.5,r:data[i],g:data[i+1],b:data[i+2],a:a/255});
-    }
-    if(raw.length<80) return false;
-    const target = innerWidth<680 ? 1500 : 2600;
-    const step = Math.max(1, Math.floor(raw.length/target));
+    // Sampel GRID LURUS teratur (bukan langkah row-major: itu membuat
+    // pita diagonal/moire sehingga logo tampak bergelombang/miring).
+    // Home position persis piksel logo, ukuran titik seragam, tanpa acak.
+    const grid = innerWidth<680 ? 3 : 2;
     points=[];
-    for(let i=0;i<raw.length;i+=step){
-      const p=raw[i], red=p.r>p.g*1.18 && p.r>p.b*1.1;
-      points.push({hx:p.x,hy:p.y,dx:0,dy:0,vx:0,vy:0,z:(Math.random()-.5)*.24,red,core:true,size:1.05+Math.random()*.95,alpha:.88+p.a*.12});
+    for(let y=0;y<sh;y+=grid) for(let x=0;x<sw;x+=grid){
+      const i=(y*sw+x)*4, a=data[i+3];
+      if(a<=90) continue;
+      const red=data[i]>data[i+1]*1.18 && data[i]>data[i+2]*1.1;
+      points.push({hx:x/sw-.5,hy:y/sh-.5,dx:0,dy:0,vx:0,vy:0,red,size:grid===2?1.55:1.35,alpha:1});
     }
-    return true;
+    return points.length>=80;
   }
   function resize(){
     const rect=wrap.getBoundingClientRect(), dpr=Math.min(1.5,devicePixelRatio||1);
@@ -692,7 +690,11 @@ function initHeroParticles(){
     if(!reduced && dt>0){
       const idleMs = pActive ? now-lastPointer : 9999;
       const homeRamp = clamp((idleMs-250)/450,0,1);
-      const spring=38+48*homeRamp, dampF=Math.exp(-dt*(4.6+4.8*homeRamp));
+      // Pulang nyaris critical-damped (redaman ~2*sqrt(spring)) agar
+      // tidak berosilasi bergelombang; settle eksponensial + snap di akhir
+      // membuat bentuk tD crisp persis home position.
+      const spring=42+58*homeRamp, dampF=Math.exp(-dt*(7+11*homeRamp));
+      const settle = idleMs>800 ? Math.exp(-dt*9) : 1;
       const maxV=1.03, maxD=.27;
       for(const p of points){
         const hx=ox+p.hx*scale, hy=oy+p.hy*scale*.78;
@@ -711,24 +713,24 @@ function initHeroParticles(){
         p.vx*=dampF; p.vy*=dampF;
         const vm=Math.hypot(p.vx,p.vy); if(vm>maxV){ p.vx*=maxV/vm; p.vy*=maxV/vm; }
         p.dx+=p.vx*dt; p.dy+=p.vy*dt;
+        if(settle<1){ p.dx*=settle; p.dy*=settle; }
         const dm=Math.hypot(p.dx,p.dy);
         if(dm>maxD){ p.dx*=maxD/dm; p.dy*=maxD/dm; }
+        if(idleMs>800 && dm<.0025 && Math.hypot(p.vx,p.vy)<.02){
+          p.dx=0; p.dy=0; p.vx=0; p.vy=0;
+        }
       }
       pvx*=Math.exp(-dt*7); pvy*=Math.exp(-dt*7);
       if(idleMs>250) pActive=false;
     }
-    // Proyeksi datar tetap: kedalaman z hanya memberi ukuran/alpha statis,
-    // tanpa rotasi yaw/pitch apa pun.
-    // Tanpa proyeksi perspektif: z tidak menggeser titik dari bentuk logo,
-    // hanya memberi variasi ukuran/alpha statis yang sangat kecil.
-    const projected=points.map(p=>({sx:ox+(p.hx+p.dx)*scale,sy:oy+(p.hy+p.dy)*scale*.78,z:p.z,p})).sort((a,b)=>b.z-a.z);
-    for(const q of projected){
-      const p=q.p;
-      const depth=clamp(1-q.z*.5,.82,1);
-      const r=Math.max(.7,p.size*(1+q.z*.35));
-      ctx.globalAlpha=clamp(p.alpha*depth,0,1);
-      ctx.fillStyle=p.red ? (p.core?"#ff6a5e":"#e23b32") : (p.core ? "#54e39a" : "#c9f7dc");
-      ctx.beginPath(); ctx.arc(q.sx,q.sy,r,0,Math.PI*2); ctx.fill();
+    // Proyeksi datar tetap persis bentuk logo: tanpa yaw/pitch/perspektif,
+    // tanpa variasi acak ukuran/alpha yang mengaburkan tepi huruf.
+    for(const p of points){
+      ctx.globalAlpha=p.alpha;
+      ctx.fillStyle=p.red ? "#ff6a5e" : "#54e39a";
+      ctx.beginPath();
+      ctx.arc(ox+(p.hx+p.dx)*scale, oy+(p.hy+p.dy)*scale*.78, p.size, 0, Math.PI*2);
+      ctx.fill();
     }
     ctx.globalAlpha=1;
   }
