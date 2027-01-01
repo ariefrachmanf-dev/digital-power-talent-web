@@ -617,7 +617,7 @@ body.entered .hero-card{opacity:1;transform:none}
 /* isi bar loading harus benar-benar memanjang mengikuti persen */
 .loader-bar span{display:block;height:100%;width:0;background:#fff;transition:width .12s linear}
 
-/* glyph partikel logo tD mengikuti mouse; kursor native, tanpa dot/ring/trail */
+/* glyph partikel logo tD hidup mandiri; kursor native, tanpa efek ikut kursor */
 #world{transform:scale(1.045);will-change:transform}
 .hero-arch{margin-bottom:8px}
 .hero-particle-wrap{position:relative;width:min(320px,78vw);height:min(252px,34svh);min-height:190px;margin:0 auto;pointer-events:none}
