@@ -1337,6 +1337,52 @@ function initRoomStage(){
   let pt = null;          // partikel logo 3D
   const camPos = [0,0.45,3.45];
 
+  /* ===== Pola take kamera profesional (shot design objek spesial) =====
+     Orbit bukan lingkaran robotik beradius tetap, tapi satu take
+     sinematik yang dikoreografikan terhadap sudut (phase 0=depan,
+     .25=samping, .5=belakang, .75=samping lain):
+     - ARC REVEAL + DOLLY: push-in dekat saat depan (hero shot logo),
+       pull-out menjauh saat belakang (reveal lanskap danau/bukit),
+       jarak menengah saat profil samping.
+     - CRANE: kamera rendah heroik di depan, naik halus melewati
+       samping, tertinggi di belakang untuk reveal, turun lagi pulang.
+     - LENSA: FOV sedikit lebih panjang/rapat di depan (kompresi
+       hero), sedikit lebih lebar di belakang (ruang lanskap).
+     - RULE OF THIRDS: logo tidak dead-center; posisinya di layar
+       bergeser halus kanan (depan) -> tengah (samping) -> kiri
+       (belakang) lewat offset titik pandang, headroom di atas logo
+       dijaga untuk header/sambutan.
+     Semua kurva harmonik periodik (turunan kontinu di semua sudut,
+     termasuk sambungan 360->0), jadi tidak ada patahan gerakan.
+     Kecepatan sudutnya sendiri diatur servo jerk-limited di tick():
+     akselerasi/deselerasi ease-in-out seperti operator kamera,
+     bukan start/stop linear. Banking horizon hanya muncul mengikuti
+     kecepatan putar dan kembali level saat berhenti. */
+  const camLook = [LOGO.x,-0.06,LOGO.z]; // titik pandang aktual (raycast)
+  let camFov = 0.915;                    // FOV aktual frame terakhir
+  let orbitVel = 0, orbitAcc = 0;        // putaran/detik, putaran/detik^2
+  let bank = 0;                          // roll horizon aktual (rad)
+  function shotAt(phase){
+    const a=phase*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+    return {
+      // dolly: 3,45 depan (push-in) -> ~4,0-4,14 samping -> 4,49 belakang
+      radius: 4.02 - 0.52*c + 0.07*s - 0.05*Math.cos(2*a),
+      // crane: 0,56 depan (rendah heroik) -> ~0,83-1,01 samping -> 1,36 belakang
+      height: 0.94 - 0.40*c + 0.09*s + 0.03*Math.sin(2*a+0.6),
+      // lensa: 52,4 derajat depan -> 57,6 derajat belakang
+      fov:    0.96 - 0.045*c + 0.012*s,
+      // posisi logo di layar (NDC): kanan depan, kiri belakang
+      logoX:  0.15*c + 0.04*s,
+      // sedikit di bawah tengah (headroom), naik tipis saat reveal
+      logoY: -0.035 - 0.045*c + 0.01*s
+    };
+  }
+  window.__dptCameraPro={shotAt,
+    pattern:"arc-reveal+dolly+crane+lens+thirds, jerk-limited servo",
+    maxDegPerSec:0.15*360, dragMaxDegPerSec:0.24*360,
+    maxAccDegPerSec2:0.38*360, maxJerkDegPerSec3:1.6*360,
+    bankMaxDeg:0.026*180/Math.PI};
+
   function buildParticles(img){
     const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -1426,10 +1472,11 @@ function initRoomStage(){
     const cx=Math.max(-1,Math.min(1,nx)), cy=Math.max(-1,Math.min(1,ny));
     tiltTarget={yaw:cx*0.42, pitch:-cy*0.27, roll:-cx*0.07};
     swayTarget={x:cx*0.055, y:cy*0.035};
-    const asp=r.width/r.height, t=Math.tan(0.96/2);
-    // basis kamera dari posisi saat ini (target pandang tetap, sama
-    // seperti draw(), agar raycast pointer tepat di semua ukuran logo)
-    const fwd=[LOGO.x-camPos[0],-0.06-camPos[1],LOGO.z-camPos[2]];
+    const asp=r.width/r.height, t=Math.tan(camFov/2);
+    // basis kamera dari posisi + titik pandang aktual frame terakhir
+    // (termasuk offset rule-of-thirds), agar raycast pointer tepat
+    // di semua sudut orbit dan ukuran logo
+    const fwd=[camLook[0]-camPos[0],camLook[1]-camPos[1],camLook[2]-camPos[2]];
     const fl=Math.hypot(...fwd); for(let i=0;i<3;i++) fwd[i]/=fl;
     let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1; right=right.map(v=>v/rl);
     const up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2], right[0]*fwd[1]-right[1]*fwd[0]];
@@ -1553,24 +1600,37 @@ function initRoomStage(){
     resize();
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2; // 0 depan, .25 samping, .5 belakang, .75 samping, 1 depan
-    // kamera drone: rendah+dekat dari daratan selatan, naik+menjauh
-    // saat melayang di atas danau di utara, berubah halus sepanjang orbit
-    const rad=3.82-0.38*Math.cos(ang)+0.10*Math.sin(ang*2);
-    camPos[0]=LOGO.x+Math.sin(ang)*rad;
-    camPos[2]=LOGO.z+Math.cos(ang)*rad;
-    camPos[1]=0.90-0.30*Math.cos(ang)+0.06*Math.sin(ang*2+1.1);
-    // Target pandang tetap: mengecilkan logo tidak menggeser framing
-    // lanskap; logo duduk lebih rendah di tanjung dengan ruang napas
-    // di atasnya untuk header/sambutan.
-    const lookAt=[LOGO.x,-0.06,LOGO.z];
-    // basis kamera untuk raycast latar + horizon miring sangat tipis
-    let fwd=[lookAt[0]-camPos[0],lookAt[1]-camPos[1],lookAt[2]-camPos[2]];
-    const fl=Math.hypot(...fwd); fwd=fwd.map(v=>v/fl);
+    // Take profesional: radius/tinggi/FOV/komposisi dari shotAt()
+    // (dolly push-in depan, crane naik, pull-out reveal belakang).
+    const shot=shotAt(current);
+    camFov=shot.fov;
+    camPos[0]=LOGO.x+Math.sin(ang)*shot.radius;
+    camPos[2]=LOGO.z+Math.cos(ang)*shot.radius;
+    camPos[1]=shot.height;
+    // Rule of thirds: titik pandang digeser berlawanan posisi logo
+    // yang diinginkan di layar, diskalakan jarak + FOV + aspek agar
+    // pergeseran NDC-nya sama di desktop dan HP. Basis awal dari
+    // pusat logo, lalu basis final dari titik pandang hasil offset.
+    const baseLook=[LOGO.x,LOGO.y+0.05,LOGO.z];
+    let fwd=[baseLook[0]-camPos[0],baseLook[1]-camPos[1],baseLook[2]-camPos[2]];
+    const dist=Math.hypot(...fwd); fwd=fwd.map(v=>v/dist);
     let right=[-fwd[2],0,fwd[0]]; const rl=Math.hypot(...right)||1;
     right=right.map(v=>v/rl);
     let up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2],
             right[0]*fwd[1]-right[1]*fwd[0]];
-    const roll=Math.cos(ang)*0.042; // banking drone tipis, maks ~2,4 derajat
+    const tanF=Math.tan(camFov/2);
+    const offX=-shot.logoX*tanF*asp*dist, offY=-shot.logoY*tanF*dist;
+    const lookAt=[0,1,2].map(i=>baseLook[i]+right[i]*offX+up[i]*offY);
+    camLook[0]=lookAt[0]; camLook[1]=lookAt[1]; camLook[2]=lookAt[2];
+    fwd=[lookAt[0]-camPos[0],lookAt[1]-camPos[1],lookAt[2]-camPos[2]];
+    const fl=Math.hypot(...fwd); fwd=fwd.map(v=>v/fl);
+    right=[-fwd[2],0,fwd[0]]; const rl2=Math.hypot(...right)||1;
+    right=right.map(v=>v/rl2);
+    up=[right[1]*fwd[2]-right[2]*fwd[1], right[2]*fwd[0]-right[0]*fwd[2],
+        right[0]*fwd[1]-right[1]*fwd[0]];
+    // Banking mengikuti kecepatan sudut aktual (diperbarui di tick),
+    // maks ~1,5 derajat, kembali level saat kamera berhenti.
+    const roll=reduced?0:bank;
     const cr=Math.cos(roll), sr=Math.sin(roll);
     const rightR=right.map((v,i)=>v*cr+up[i]*sr);
     const upR=up.map((v,i)=>v*cr-right[i]*sr);
@@ -1581,7 +1641,7 @@ function initRoomStage(){
       camPos[1]+=rightR[1]*sway.x+upR[1]*sway.y;
       camPos[2]+=rightR[2]*sway.x+upR[2]*sway.y;
     }
-    const mvp=M.mul(M.persp(0.96,asp,0.08,60), M.look(camPos,lookAt,upR));
+    const mvp=M.mul(M.persp(camFov,asp,0.08,60), M.look(camPos,lookAt,upR));
     const nowS=reduced?0:performance.now()/1000;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.clearColor(0.004,0.035,0.024,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1592,7 +1652,7 @@ function initRoomStage(){
     gl.uniform3fv(U("uFwd"),fwd);
     gl.uniform3fv(U("uRight"),rightR);
     gl.uniform3fv(U("uUp"),upR);
-    gl.uniform1f(U("uTan"),Math.tan(0.96/2));
+    gl.uniform1f(U("uTan"),tanF);
     gl.uniform1f(U("uAsp"),asp);
     gl.uniform1f(U("uTime"),nowS);
     // bebek hanya berenang bolak-balik di danau utara-barat
@@ -1616,7 +1676,7 @@ function initRoomStage(){
       const ahead=project(Math.sin(a2)*d.r,y,-Math.cos(a2)*d.r);
       const dir=ahead&&ahead[0]<p[0] ? -1 : 1;
       const dist=Math.hypot(x-camPos[0],z-camPos[2]);
-      const scale=Math.min(0.115,0.34/(dist*Math.tan(0.96/2)));
+      const scale=Math.min(0.115,0.34/(dist*tanF));
       ducks.set([p[0],p[1],scale,dir],i*4);
     });
     gl.uniform4fv(U("uDucks"),ducks);
@@ -1711,7 +1771,7 @@ function initRoomStage(){
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
-    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.17*360};
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.15*360};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
@@ -1738,17 +1798,29 @@ function initRoomStage(){
     raf=null;
     if(destroyed||!visible||document.hidden||!glReady) return;
     const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
-    // damping frame-rate independent yang lebih kuat (cepat tenang
-    // sesudah scroll berhenti) + batas kecepatan sudut lebih rendah:
-    // maks ~61 derajat/detik, sebelumnya ~108.
-    const k=1-Math.exp(-dt*5.0);
-    let step=(target-current)*k;
-    // roda/panah maks ~61 derajat/detik; saat drag aktif boleh
-    // mengikuti tangan sampai ~108 derajat/detik seperti sebelumnya.
-    const maxStep=(dragX!==null?.30:.17)*dt;
-    step=Math.max(-maxStep,Math.min(maxStep,step));
-    current+=step;
-    if(Math.abs(target-current)<.0002) current=target;
+    // Servo kamera jerk-limited (S-curve): kecepatan yang diinginkan
+    // sebanding sisa sudut (ease-out mendekati target), akselerasi
+    // dibatasi, dan perubahan akselerasi (jerk) juga dibatasi,
+    // jadi start, berhenti, dan balik arah terasa seperti operator
+    // kamera profesional: ease-in-out halus, tanpa lompatan
+    // kecepatan/akselerasi, berhenti menahan sudut tanpa autoplay.
+    // Roda/panah maks 54 derajat/detik; drag mengikuti tangan
+    // sampai 86 derajat/detik dengan akselerasi lebih longgar.
+    const err=target-current;
+    const maxVel=dragX!==null?0.24:0.15;
+    const wantVel=Math.max(-maxVel,Math.min(maxVel,err*2.0));
+    const maxAcc=dragX!==null?0.55:0.38;
+    const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*7.0));
+    const maxJerk=1.6; // putaran/detik^3
+    orbitAcc+=Math.max(-maxJerk*dt,Math.min(maxJerk*dt,wantAcc-orbitAcc));
+    orbitVel+=orbitAcc*dt;
+    current+=orbitVel*dt;
+    if(Math.abs(target-current)<.00015 && Math.abs(orbitVel)<.002){
+      current=target; orbitVel=0; orbitAcc=0;
+    }
+    // banking horizon mengejar kecepatan sudut dengan damping halus
+    const bankTarget=Math.max(-0.026,Math.min(0.026,-orbitVel*0.16));
+    bank+=(bankTarget-bank)*(1-Math.exp(-dt*2.4));
     applyStage(current);
     stepParticles(dt,now);
     draw();
