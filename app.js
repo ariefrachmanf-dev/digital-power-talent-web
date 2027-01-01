@@ -1689,10 +1689,35 @@ function initRoomStage(){
     stage.classList.toggle("room-deep",p>.72);
   }
   function readTarget(){ /* orbit dikendalikan drag/roda/panah, bukan scroll halaman */ }
-  const orbitBy=d=>{ if(reduced) return; target+=d; requestTick(); };
+  // Sensitivitas roda diturunkan jauh: satu notch 100px hanya ~6,5
+  // derajat (sebelumnya ~16,2), tambahan per event dibatasi, dan
+  // target tidak boleh lari jauh di depan posisi kamera sekarang
+  // (maks ~16 derajat) supaya sesudah scroll berhenti putaran
+  // tidak meluncur kebablasan. Drag/panah memakai batas longgar.
+  const WHEEL_FACTOR=0.00018;      // putaran per px ternormalisasi
+  const WHEEL_EVENT_MAX_PX=140;    // maks ~9,1 derajat per event
+  const WHEEL_LEAD_MAX=0.045;      // maks target di depan kamera (putaran)
+  const orbitBy=(d,leadMax=Infinity)=>{
+    if(reduced) return;
+    target+=d;
+    if(Number.isFinite(leadMax))
+      target=Math.max(current-leadMax,Math.min(current+leadMax,target));
+    requestTick();
+  };
+  // Normalisasi deltaMode: pixel apa adanya (mouse notch ~100,
+  // trackpad kecil-kecil), line ~32px/baris (notch Firefox 3 baris
+  // ~96px), page dibatasi per event di bawah.
+  const wheelPx=e=>{
+    const unit=e.deltaMode===1?32:e.deltaMode===2?320:1;
+    const px=(e.deltaY+e.deltaX)*unit;
+    return Math.max(-WHEEL_EVENT_MAX_PX,Math.min(WHEEL_EVENT_MAX_PX,px));
+  };
+  window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
+    wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.17*360};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.dock,.chat-panel")) return;
-    e.preventDefault(); orbitBy((e.deltaY+e.deltaX)*0.00045);
+    e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
   },{passive:false});
   let dragX=null;
   stage.addEventListener("pointerdown",e=>{
@@ -1702,7 +1727,7 @@ function initRoomStage(){
   stage.addEventListener("pointermove",e=>{
     if(dragX===null) return;
     const dx=e.clientX-dragX; dragX=e.clientX;
-    orbitBy(-dx*0.0016);
+    orbitBy(-dx*0.0016,0.10); // drag tetap responsif, tanpa luncuran jauh
   },{passive:true});
   const endDrag=()=>{ dragX=null; };
   stage.addEventListener("pointerup",endDrag);
@@ -1719,11 +1744,14 @@ function initRoomStage(){
     raf=null;
     if(destroyed||!visible||document.hidden||!glReady) return;
     const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
-    // damping frame-rate independent; scroll pelan/cepat mengubah
-    // kecepatan sudut, berhenti menahan sudut, scroll naik membalik.
-    const k=1-Math.exp(-dt*4.2);
+    // damping frame-rate independent yang lebih kuat (cepat tenang
+    // sesudah scroll berhenti) + batas kecepatan sudut lebih rendah:
+    // maks ~61 derajat/detik, sebelumnya ~108.
+    const k=1-Math.exp(-dt*5.0);
     let step=(target-current)*k;
-    const maxStep=.30*dt; // maks ~58 derajat/detik: tidak pusing, tidak lompat
+    // roda/panah maks ~61 derajat/detik; saat drag aktif boleh
+    // mengikuti tangan sampai ~108 derajat/detik seperti sebelumnya.
+    const maxStep=(dragX!==null?.30:.17)*dt;
     step=Math.max(-maxStep,Math.min(maxStep,step));
     current+=step;
     if(Math.abs(target-current)<.0002) current=target;
