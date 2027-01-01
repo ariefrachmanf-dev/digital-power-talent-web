@@ -683,7 +683,8 @@ function initHeroParticles(){
   let lastPtr=null;
   const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
-              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false};
+              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
+              cutEnv:0,cdx:1,cdy:0};
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -793,9 +794,18 @@ function initHeroParticles(){
         if(stir.env<0.004) stir.active=false;
         const dragK=stir.dragK;
         const intensity=stir.env*dragK;
+        // Irisan: sapuan cepat membelah massa sepanjang jalur;
+        // arah iris dihaluskan, envelope naik cepat turun mengalir.
+        const cutTarget=idle?0:Math.tanh(Math.max(0,speed-320)/650);
+        stir.cutEnv=dampF(stir.cutEnv,cutTarget,cutTarget>stir.cutEnv?10:2.8,dtDraw);
+        if(speed>120){ stir.cdx=dampF(stir.cdx,stir.svx/speed,10,dtDraw);
+          stir.cdy=dampF(stir.cdy,stir.svy/speed,10,dtDraw);
+          const cm=Math.hypot(stir.cdx,stir.cdy)||1;
+          stir.cdx/=cm; stir.cdy/=cm; }
         if(intensity>=0.004){
           stir.intensity=intensity;
           const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
+          const cutK=stir.cutEnv*dragK, cnx=-stir.cdy, cny=stir.cdx;
           const followK=4.2*stir.env*dragK;
           const pullK=2.0*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
           const vortexK=3.2*wpx*stirNormS*dragK*stir.env;
@@ -818,6 +828,27 @@ function initHeroParticles(){
               const vk=vortexK*fall*vary*inv;
               ax+=-ry*vk; ay+=rx*vk;
             }
+            if(cutK>0.004){
+              // Terpotong: jarak bertanda ke garis iris sepanjang
+              // jalur sapuan; dua sisi didorong berlawanan membuka
+              // celah bersih + bergeser berlawanan sepanjang iris
+              // (shear), potongan tetap terseret follow di atas.
+              const sd=rx*cnx+ry*cny, along=rx*stir.cdx+ry*stir.cdy;
+              const band=Math.exp(-((sd/(0.18*wpx))**2));
+              const af=Math.max(0,1-(along/(0.8*wpx))**2);
+              const cf=cutK*band*af*af*vary;
+              if(cf>0.002){
+                const sgn=Math.tanh(sd/(0.012*wpx));
+                const vn=q.vx*cnx+q.vy*cny;
+                const rate=9*cf;
+                ax+=(cnx*sgn*0.85*wpx-vn*cnx)*rate;
+                ay+=(cny*sgn*0.85*wpx-vn*cny)*rate;
+                const vt=q.vx*stir.cdx+q.vy*stir.cdy;
+                const shear=Math.tanh(sd/(0.10*wpx))*0.35*wpx;
+                ax+=(stir.cdx*shear-vt*stir.cdx)*rate*0.7;
+                ay+=(stir.cdy*shear-vt*stir.cdy)*rate*0.7;
+              }
+            }
             if(stirNorm>0.004){
               const cx=px-ox, cy=py-oy;
               const dc=Math.hypot(cx,cy)||1e-6;
@@ -827,6 +858,14 @@ function initHeroParticles(){
                 ax+=-cy*vk; ay+=cx*vk;
                 const inw=cPullK*fallc*vary*(dc/(dc+0.15*wpx))*invc;
                 ax-=cx*inw; ay-=cy*inw;
+                // Adukan memecah massa jadi gumpalan kuadran
+                // terpisah: tiap kuadran home didorong keluar
+                // searah diagonalnya, celah silang terbuka.
+                const qx=Math.tanh(q.hx/0.05), qy=Math.tanh(q.hy/0.05);
+                const qm=Math.hypot(qx,qy)||1;
+                const crate=3.5*stirNorm*dragK*fallc*vary;
+                ax+=(qx/qm*0.38*wpx*stirNorm-q.vx)*crate*0.35;
+                ay+=(qy/qm*0.38*wpx*stirNorm-q.vy)*crate*0.35;
               }
             }
             if(ax||ay){
@@ -1736,7 +1775,8 @@ function initRoomStage(){
   let logoScreen=null; // {x,y,rx,ry} piksel viewport, dari draw()
   const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
-              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false};
+              intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
+              cutEnv:0,cdx:1,cdy:0};
   let lastPointer=null;
   function queuePointerImpulse(e){
     if(reduced||!pt||!logoScreen) { lastPointer=null; stir.active=false; return; }
@@ -1800,6 +1840,13 @@ function initRoomStage(){
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
     stir.intensity=intensity;
+    // Irisan: sapuan cepat membelah massa sepanjang jalur sapuan.
+    const cutTarget=idle?0:Math.tanh(Math.max(0,speed-320)/650);
+    stir.cutEnv=dampF(stir.cutEnv,cutTarget,cutTarget>stir.cutEnv?10:2.8,dt);
+    if(speed>120){ stir.cdx=dampF(stir.cdx,stir.svx/speed,10,dt);
+      stir.cdy=dampF(stir.cdy,stir.svy/speed,10,dt);
+      const cm=Math.hypot(stir.cdx,stir.cdy)||1;
+      stir.cdx/=cm; stir.cdy/=cm; }
     const w=LOGO.w, pxPerWorld=Math.max(1,logoScreen.rx/(w/2));
     const offX=(stir.sx-logoScreen.x)/pxPerWorld;
     const offY=-(stir.sy-logoScreen.y)/pxPerWorld;
@@ -1817,6 +1864,14 @@ function initRoomStage(){
     const centerVortexK=2.2*w*stirNormS*dragK*stir.env;
     const centerPullK=1.6*w*stirNorm*dragK*stir.env;
     const accelMax=14*w, velMax=2.6*w;
+    // Basis iris di ruang dunia: arah sapuan + normalnya.
+    const cutK=stir.cutEnv*dragK;
+    const dwx=camRight[0]*stir.cdx-camUp[0]*stir.cdy,
+          dwy=camRight[1]*stir.cdx-camUp[1]*stir.cdy,
+          dwz=camRight[2]*stir.cdx-camUp[2]*stir.cdy;
+    const nwx=camRight[0]*(-stir.cdy)-camUp[0]*stir.cdx,
+          nwy=camRight[1]*(-stir.cdy)-camUp[1]*stir.cdx,
+          nwz=camRight[2]*(-stir.cdy)-camUp[2]*stir.cdx;
     for(let i=0;i<pt.n;i++){
       const j=i*3;
       const vary=0.55+0.45*org[i*8+7]; // inti ikut, tepi paling bebas
@@ -1843,6 +1898,32 @@ function initRoomStage(){
         const dk=0.5*w*intensity*fall*Math.sin(org[i*8+1]*2.3);
         ax+=camFwd[0]*dk; ay+=camFwd[1]*dk; az+=camFwd[2]*dk;
       }
+      if(cutK>0.004){
+        // Terpotong terpisah: jarak bertanda ke garis iris;
+        // dua sisi didorong berlawanan (kecepatan target normal
+        // ±0,85 lebar/detik) membuka celah bersih sepanjang
+        // jalur, plus shear berlawanan sepanjang iris. Potongan
+        // tetap mengikuti kursor lewat follow di atas; didiamkan
+        // envelope iris meluruh dan spring menyatukan lagi.
+        const sd=rx*nwx+ry*nwy+rz*nwz;
+        const along=rx*dwx+ry*dwy+rz*dwz;
+        const band=Math.exp(-((sd/(0.18*w))**2));
+        const af=Math.max(0,1-(along/(0.8*w))**2);
+        const cf=cutK*band*af*af*vary;
+        if(cf>0.002){
+          const sgn=Math.tanh(sd/(0.012*w));
+          const vn=vel[j]*nwx+vel[j+1]*nwy+vel[j+2]*nwz;
+          const rate=9*cf;
+          ax+=(nwx*sgn*0.85*w-vn*nwx)*rate;
+          ay+=(nwy*sgn*0.85*w-vn*nwy)*rate;
+          az+=(nwz*sgn*0.85*w-vn*nwz)*rate;
+          const vt=vel[j]*dwx+vel[j+1]*dwy+vel[j+2]*dwz;
+          const shear=Math.tanh(sd/(0.10*w))*0.35*w;
+          ax+=(dwx*shear-vt*dwx)*rate*0.7;
+          ay+=(dwy*shear-vt*dwy)*rate*0.7;
+          az+=(dwz*shear-vt*dwz)*rate*0.7;
+        }
+      }
       if(stirNorm>0.004){
         // adukan: pusaran + tarikan ke pusat logo = bola berputar
         const cx=pos[j]-LOGO.x, cy=pos[j+1]-LOGO.y, cz=pos[j+2]-LOGO.z;
@@ -1855,6 +1936,18 @@ function initRoomStage(){
           az+=(camFwd[0]*cy-camFwd[1]*cx)*vk;
           const inw=centerPullK*fallc*vary*(dc/(dc+0.15*w))*invc;
           ax-=cx*inw; ay-=cy*inw; az-=cz*inw;
+          // Adukan memecah jadi gumpalan kuadran terpisah:
+          // kuadran home didorong keluar searah diagonalnya
+          // (basis kamera), celah silang terbuka di tengah.
+          const qx=Math.tanh(pt.local[j]/0.06),
+                qy=Math.tanh(pt.local[j+1]/0.06);
+          const qm=Math.hypot(qx,qy)||1;
+          const tx=(camRight[0]*qx+camUp[0]*qy)/qm*0.38*w*stirNorm;
+          const ty=(camRight[1]*qx+camUp[1]*qy)/qm*0.38*w*stirNorm;
+          const tz=(camRight[2]*qx+camUp[2]*qy)/qm*0.38*w*stirNorm;
+          const crate=3.5*stirNorm*dragK*fallc*vary*0.35;
+          ax+=(tx-vel[j])*crate; ay+=(ty-vel[j+1])*crate;
+          az+=(tz-vel[j+2])*crate;
         }
       }
       if(ax||ay||az){
@@ -1869,6 +1962,7 @@ function initRoomStage(){
   }
   window.__dptStir={get intensity(){return stir.intensity;},
     get active(){return stir.active;},
+    get cut(){return stir.cutEnv;},
     params:{followK:4.2,pullK:2.0,vortexK:3.2,centerVortexK:2.2,
       centerPullK:1.6,radiusW:0.95,dispCapW:0.62,velCapW:2.6,
       springK:SPRING_K,springC:SPRING_C,dragFactor:0.6}};
