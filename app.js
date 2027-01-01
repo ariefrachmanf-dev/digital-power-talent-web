@@ -942,8 +942,11 @@ function initRoomScroll(){
    Frame gambar 92 tidak pernah mulus/true-3D, jadi stage diganti WebGL
    mentah + loader GLB minimal buatan sendiri (tidak ada Three.js lokal di
    workspace dan pihak ketiga tidak diunduh tanpa izin Arief).
-   Logo partikel tD berekstrusi diam di titik tetap di atas pedestal
-   (0, 2.02, -1.05); kamera mengorbit elips aman 360 derajat penuh
+   Logo HANYA partikel tD berekstrusi diam di titik tetap di atas
+   pedestal (0, 1.98, -1.05), lebar 1,7 m agar utuh dengan ruang
+   napas; mesh solid Logo3D_t/Logo3D_D dari GLB dikecualikan di
+   encoder kompres dan di loader GLB fallback di bawah. Kamera
+   mengorbit elips aman 360 derajat penuh
    mengikuti scroll: depan -> samping -> belakang -> samping -> depan.
    Bila WebGL/GLB gagal, fallback ke frame lama + partikel 2D. */
 let roomGLCleanup = null;
@@ -958,7 +961,7 @@ function initRoomStage(){
   const isGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
   if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ initHeroParticles(); initRoomScroll(); return; }
 
-  const LOGO = {x:0, y:2.02, z:-1.05, w:2.35}; // titik diam logo di atas pedestal
+  const LOGO = {x:0, y:1.98, z:-1.05, w:1.7}; // titik diam logo partikel di atas pedestal
   const clamp01 = v => Math.max(0, Math.min(1, v));
   let destroyed = false, visible = true, raf = null, last = performance.now();
   let current = 0, target = 0, glReady = false, fallbackDone = false;
@@ -1038,6 +1041,9 @@ function initRoomStage(){
     const nodes = g.nodes||[];
     const walk = (ni, parent) => {
       const n=nodes[ni]; if(!n) return;
+      // Logo solid referensi Blender tidak dirender: logo web partikel saja.
+      // PedestalLogo/RingPedestal/TiangLogo tetap tampil.
+      if(n.name==="Logo3D_t" || n.name==="Logo3D_D") return;
       const local = n.matrix ? n.matrix : M.trs(n.translation||[0,0,0], n.rotation||[0,0,0,1], n.scale||[1,1,1]);
       const world = parent ? M.mul(parent, local) : local;
       if(n.mesh!==undefined){
@@ -1082,24 +1088,30 @@ function initRoomStage(){
   }
 
   function buildParticles(img){
-    const sw=200, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
+    const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
     const octx=off.getContext("2d",{willReadFrequently:true});
     octx.drawImage(img,0,0,sw,sh);
     const data=octx.getImageData(0,0,sw,sh).data;
+    // crop ke bbox alpha agar glyph tepat di tengah titik diam logo
+    let x0=sw,y0=sh,x1=-1,y1=-1;
+    for(let y=0;y<sh;y++) for(let x=0;x<sw;x++)
+      if(data[(y*sw+x)*4+3]>110){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    if(x1<x0){ x0=0;y0=0;x1=sw-1;y1=sh-1; }
+    const bw=x1-x0+1, bh=y1-y0+1;
     const grid = innerWidth<680 ? 3 : 2;
-    const layers=[-0.085,0,0.085]; // ekstrusi kedalaman: sisi samping terbaca
+    const layers=[-0.085,-0.0425,0,0.0425,0.085]; // ekstrusi: sisi samping terbaca
     const home=[], col=[];
-    const hgt = LOGO.w*sh/sw;
-    for(let y=0;y<sh;y+=grid) for(let x=0;x<sw;x+=grid){
-      const i=(y*sw+x)*4; if(data[i+3]<=90) continue;
+    const hgt = LOGO.w*bh/bw;
+    for(let y=y0;y<=y1;y+=grid) for(let x=x0;x<=x1;x+=grid){
+      const i=(y*sw+x)*4; if(data[i+3]<=110) continue;
       const red=data[i]>data[i+1]*1.18 && data[i]>data[i+2]*1.1;
-      const lx=LOGO.x+(x/sw-.5)*LOGO.w, ly=LOGO.y+(.5-y/sh)*hgt;
+      const lx=LOGO.x+((x-x0)/bw-.5)*LOGO.w, ly=LOGO.y+(.5-(y-y0)/bh)*hgt;
       for(const lz of layers){ home.push(lx,ly,LOGO.z+lz);
-        if(red) col.push(1.0,0.36,0.30); else col.push(0.30,0.95,0.58); }
+        if(red) col.push(0.95,0.28,0.24); else col.push(0.16,0.85,0.45); }
     }
     const n=home.length/3;
-    pt={ n, home:new Float32Array(home), pos:new Float32Array(home),
+    pt={ n, settled:true, home:new Float32Array(home), pos:new Float32Array(home),
          vel:new Float32Array(n*3), col:new Float32Array(col),
          posBuf:gl.createBuffer(), colBuf:gl.createBuffer() };
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.colBuf);
@@ -1133,12 +1145,13 @@ function initRoomStage(){
     const now=performance.now();
     if(pointer && now>lastPointer){ const k=1000/Math.max(8,now-lastPointer);
       pointerVel=pointerVel.map((v,i)=>v*.5+(hit[i]-pointer[i])*k*.5); }
-    pointer=hit; lastPointer=now;
+    pointer=hit; lastPointer=now; if(pt) pt.settled=false;
   };
 
   function stepParticles(dt, now){
     if(!pt || reduced) return;
-    const idle=pointer?now-lastPointer:9999;
+    const idle=lastPointer?now-lastPointer:9999;
+    if(pt.settled && !pointer) return; // diam crisp: nol beban CPU per frame
     const ramp=clamp01((idle-250)/450);
     const spring=42+58*ramp, dampF=Math.exp(-dt*(7+11*ramp));
     const settle=idle>800?Math.exp(-dt*9):1;
@@ -1171,6 +1184,8 @@ function initRoomStage(){
     }
     pointerVel=pointerVel.map(v=>v*Math.exp(-dt*7));
     if(idle>250) pointer=null;
+    if(idle>1400){ // snap final persis ke home, lalu berhenti menghitung
+      pt.pos.set(pt.home); pt.vel.fill(0); pt.settled=true; }
   }
 
   function draw(){
@@ -1201,7 +1216,7 @@ function initRoomStage(){
     if(pt){
       gl.useProgram(ptProg);
       gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
-      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),0.016);
+      gl.uniform1f(gl.getUniformLocation(ptProg,"uSize"),0.014);
       gl.uniform1f(gl.getUniformLocation(ptProg,"uH"),canvas.height);
       const pPos=gl.getAttribLocation(ptProg,"aPos"), pCol=gl.getAttribLocation(ptProg,"aCol");
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
