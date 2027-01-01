@@ -1256,20 +1256,70 @@ function initRoomStage(){
     initHeroParticles(); initRoomScroll();
   }
 
-  async function load(){
-    const res=await fetch("assets/ruang3d/ruang-dpt.glb");
-    if(!res.ok) throw new Error("glb "+res.status);
+  /* Format kustom DPR1 (model/kompres_ruang.py): merge per material,
+     posisi kuantisasi 15-bit, normal 7-bit, delta+varint zigzag,
+     tiga stream terpisah, gzip. 3,84 MB GLB -> ~260 KB.
+     Browser tanpa DecompressionStream jatuh ke GLB asli. */
+  function buildRoomPacked(buf){
+    const dv=new DataView(buf);
+    if(dv.getUint32(0,true)!==0x31525044) throw new Error("bukan DPR1");
+    const hlen=dv.getUint32(4,true);
+    const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hlen)));
+    const bytes=new Uint8Array(buf);
+    const s0=8+hlen, s1=s0+h.streams[0], s2=s1+h.streams[1], s3=s2+h.streams[2];
+    if(s3!==buf.byteLength) throw new Error("DPR1 panjang stream salah");
+    let pc=s0, ic=s2;
+    const readVar=cur=>{ let r=0, m=1, b;
+      do{ b=bytes[cur.p++]; r+=(b&127)*m; m*=128; }while(b&128);
+      return (r%2)?-(r+1)/2:r/2; };
+    const pCur={p:pc}, iCur={p:ic};
+    let nc=s1;
+    const norBytes=new Int8Array(buf);
+    batches=h.mats.map(mt=>{
+      const pos=new Float32Array(mt.v*3), nor=new Float32Array(mt.v*3);
+      const prev=[0,0,0];
+      for(let i=0;i<mt.v;i++){
+        for(let k=0;k<3;k++){ prev[k]+=readVar(pCur);
+          pos[i*3+k]=h.mn[k]+prev[k]/h.posMax*h.span[k]; }
+        for(let k=0;k<3;k++) nor[i*3+k]=norBytes[nc++]*h.norStep/127;
+      }
+      const idx=new Uint32Array(mt.i); let prevI=0;
+      for(let i=0;i<mt.i;i++){ prevI+=readVar(iCur);
+        if(prevI<0||prevI>=mt.v) throw new Error("DPR1 indeks di luar rentang");
+        idx[i]=prevI; }
+      const mk=(arr,target)=>{ const b=gl.createBuffer(); gl.bindBuffer(target,b);
+        gl.bufferData(target,arr,gl.STATIC_DRAW); return b; };
+      return { posBuf:mk(pos,gl.ARRAY_BUFFER), norBuf:mk(nor,gl.ARRAY_BUFFER),
+               idxBuf:mk(idx,gl.ELEMENT_ARRAY_BUFFER),
+               count:mt.i, base:mt.b, emis:mt.e };
+    });
+    if(pCur.p!==s1||nc!==s2||iCur.p!==s3) throw new Error("DPR1 stream tidak habis tepat");
+  }
+
+  async function fetchProgress(url){
+    const res=await fetch(url);
+    if(!res.ok) throw new Error(url+" "+res.status);
     const total=+res.headers.get("content-length")||0;
-    let buf;
-    if(res.body && res.body.getReader){
-      const reader=res.body.getReader(); const chunks=[]; let got=0;
-      for(;;){ const {done,value}=await reader.read(); if(done) break;
-        chunks.push(value); got+=value.length;
-        loadState.done=total?Math.min(96,got/total*96):Math.min(96,got/40000); }
-      buf=new Uint8Array(got); let o=0;
-      for(const c of chunks){ buf.set(c,o); o+=c.length; }
-      buf=buf.buffer;
-    } else buf=await res.arrayBuffer();
+    if(!(res.body && res.body.getReader)) return res.arrayBuffer();
+    const reader=res.body.getReader(); const chunks=[]; let got=0;
+    for(;;){ const {done,value}=await reader.read(); if(done) break;
+      chunks.push(value); got+=value.length;
+      const pct=total?Math.min(96,got/total*96):Math.min(96,got/40000);
+      loadState.done=Math.max(loadState.done,pct); }
+    const buf=new Uint8Array(got); let o=0;
+    for(const c of chunks){ buf.set(c,o); o+=c.length; }
+    return buf.buffer;
+  }
+
+  async function loadPacked(){
+    const gz=await fetchProgress("assets/ruang3d/ruang-dpt.bin.gz");
+    const stream=new Blob([gz]).stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    buildRoomPacked(await new Response(stream).arrayBuffer());
+  }
+
+  async function loadGLB(){
+    const buf=await fetchProgress("assets/ruang3d/ruang-dpt.glb");
     const dv=new DataView(buf);
     if(dv.getUint32(0,true)!==0x46546C67) throw new Error("bukan GLB");
     const jlen=dv.getUint32(12,true);
@@ -1280,6 +1330,16 @@ function initRoomStage(){
       off+=8+len; }
     if(!bin) throw new Error("GLB tanpa BIN");
     buildRoom(g,bin);
+  }
+
+  async function load(){
+    let packed=false;
+    if(typeof DecompressionStream!=="undefined" &&
+       typeof Blob!=="undefined" && Blob.prototype.stream){
+      try{ await loadPacked(); packed=true; }
+      catch(e){ packed=false; } // jatuh ke GLB asli di bawah
+    }
+    if(!packed) await loadGLB();
     const img=new Image();
     await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src="logo-dpt.webp"; });
     buildParticles(img);
