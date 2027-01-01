@@ -128,8 +128,6 @@ function viewHome(){
    <div class="hero-sticky">
     <div class="room-render" aria-hidden="true">
       <canvas class="room-gl" aria-hidden="true"></canvas>
-      <img class="room-frame is-front" src="assets/ruang3d/orbit-00.webp" alt="" decoding="sync" fetchpriority="high">
-      <img class="room-frame" alt="" decoding="async" aria-hidden="true">
       <div class="room-vignette"></div>
     </div>
     <div class="hero-glyph" aria-hidden="true">
@@ -139,7 +137,7 @@ function viewHome(){
       <h1>Selamat datang di<br>Digital Power Talent</h1>
       <p class="room-welcome-sub">Digital fundraising, marketing, dan IT solutions.</p>
     </div>
-    <div class="room-copy" aria-hidden="true"><p>Ruang bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
+    <div class="room-copy" aria-hidden="true"><p>Lanskap bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
     <p class="room-scroll-cue" aria-hidden="true"><span></span>Gulir untuk mengitari logo</p>
    </div>
   </section>
@@ -938,17 +936,16 @@ function initRoomScroll(){
 }
 
 
-/* ============ ruangan WebGL real-time: logo DIAM di ruang, kamera orbit 360 ============
-   Frame gambar 92 tidak pernah mulus/true-3D, jadi stage diganti WebGL
-   mentah + loader GLB minimal buatan sendiri (tidak ada Three.js lokal di
-   workspace dan pihak ketiga tidak diunduh tanpa izin Arief).
-   Logo HANYA partikel tD berekstrusi diam di titik tetap di atas
-   pedestal (0, 1.98, -1.05), lebar 1,7 m agar utuh dengan ruang
-   napas; mesh solid Logo3D_t/Logo3D_D dari GLB dikecualikan di
-   encoder kompres dan di loader GLB fallback di bawah. Kamera
-   mengorbit elips aman 360 derajat penuh
-   mengikuti scroll: depan -> samping -> belakang -> samping -> depan.
-   Bila WebGL/GLB gagal, fallback ke frame lama + partikel 2D. */
+/* ============ lanskap malam prosedural + logo partikel orbit 360 ============
+   Latar original prosedural (shader): langit malam hijau gelap/teal,
+   bintang, cahaya horizon, siluet pegunungan + garis pohon berlapis,
+   refleksi air, kabut, vignette. Komposisi/rasa mengikuti referensi
+   yang ditunjuk Arief, tanpa menyalin aset/layout mentahnya; ungu
+   diganti hijau DPT, aksen merah hemat. Tanpa unduhan model ruangan.
+   Logo HANYA partikel tD berekstrusi diam di titik tetap; kamera
+   mengorbit 360 mengikuti scroll: depan -> samping -> belakang.
+   Lanskap parallax mengikuti sudut orbit agar terasa ruang.
+   Bila WebGL gagal: fallback gradasi CSS + partikel 2D. */
 let roomGLCleanup = null;
 function initRoomStage(){
   const stage = document.querySelector(".room-stage");
@@ -957,11 +954,11 @@ function initRoomStage(){
   const canvas = stage.querySelector(".room-gl");
   let gl = null;
   try{ gl = canvas && (canvas.getContext("webgl2",{antialias:true,alpha:false}) || canvas.getContext("webgl",{antialias:true,alpha:false})); }catch(e){ gl = null; }
-  if(!gl){ initHeroParticles(); initRoomScroll(); return; }
+  if(!gl){ stage.classList.add("landscape-fallback"); initHeroParticles(); return; }
   const isGL2 = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
-  if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ initHeroParticles(); initRoomScroll(); return; }
+  if(!isGL2 && !gl.getExtension("OES_element_index_uint")){ stage.classList.add("landscape-fallback"); initHeroParticles(); return; }
 
-  const LOGO = {x:0, y:1.98, z:-1.05, w:1.7}; // titik diam logo partikel di atas pedestal
+  const LOGO = {x:0, y:0.42, z:0, w:1.85}; // titik diam logo partikel di atas horizon
   const clamp01 = v => Math.max(0, Math.min(1, v));
   let destroyed = false, visible = true, raf = null, last = performance.now();
   let current = 0, target = 0, glReady = false, fallbackDone = false;
@@ -993,21 +990,128 @@ function initRoomStage(){
     gl.attachShader(p,shader(gl.VERTEX_SHADER,vs)); gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fs));
     gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error("link"); return p; }
 
-  const roomProg = program(
-    `attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uMVP; varying vec3 vNor; varying vec3 vPos;
-     void main(){ vNor=aNor; vPos=aPos; gl_Position=uMVP*vec4(aPos,1.0); }`,
-    `precision mediump float; varying vec3 vNor; varying vec3 vPos;
-     uniform vec3 uBase; uniform vec3 uEmis; uniform vec3 uCam;
-     void main(){ vec3 N=normalize(vNor); if(!gl_FrontFacing) N=-N;
-       vec3 L1=normalize(vec3(0.0,3.6,-1.0)-vPos);
-       vec3 L2=normalize(vec3(-3.0,3.2,2.5)-vPos);
-       float d1=max(dot(N,L1),0.0), d2=max(dot(N,L2),0.0);
-       float hemi=0.42+0.30*(N.y*0.5+0.5);
-       vec3 col=uBase*(hemi+d1*0.95+d2*0.38)+uEmis;
-       float dist=length(uCam-vPos);
-       float fog=smoothstep(7.0,13.0,dist)*0.35;
-       col=mix(col,vec3(0.008,0.045,0.028),fog);
-       gl_FragColor=vec4(pow(col,vec3(0.4545)),1.0); }`);
+  const bgProg = program(
+    `attribute vec2 aPos; varying vec2 vUv;
+     void main(){ vUv=aPos; gl_Position=vec4(aPos,0.999,1.0); }`,
+    `precision highp float; varying vec2 vUv;
+     uniform float uAng; uniform float uTime; uniform float uAsp;
+     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+     float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                  mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+     float fbm(vec2 p){ float v=0.0,a=0.5;
+       for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(17.3,9.1); a*=0.5; } return v; }
+     float ridge(float x,float seed){
+       return 0.55*pow(abs(sin(x*1.7+seed)),0.65)+0.30*pow(abs(sin(x*3.9+seed*2.7)),0.7)
+             +0.16*abs(sin(x*8.3+seed*5.1))+0.07*noise(vec2(x*14.0,seed)); }
+
+     float duckShape(vec2 q){
+       float body=length(q/vec2(0.95,0.40))-1.0;
+       float head=length((q-vec2(0.78,0.48))/vec2(0.30,0.32))-1.0;
+       float neck=length((q-vec2(0.58,0.24))/vec2(0.30,0.42))-1.0;
+       float beak=length((q-vec2(1.08,0.44))/vec2(0.30,0.11))-1.0;
+       float tail=length((q-vec2(-0.88,0.20))/vec2(0.38,0.20))-1.0;
+       return min(body,min(head,min(neck,min(beak,tail))));
+     }
+     float duckAt(vec2 p,vec2 c,float sc,float dir){
+       vec2 q=(p-c)/sc; q.x*=dir;
+       return smoothstep(0.06,-0.06,duckShape(q));
+     }
+     void main(){
+       vec2 p=vUv; p.x*=uAsp;
+       float horizon=-0.18;
+       float par=sin(uAng);            // parallax mengikuti orbit kamera
+       float parY=cos(uAng*2.0)*0.012;
+       // langit: hijau malam dalam -> teal di horizon
+       float skyT=smoothstep(1.0,horizon,p.y);
+       vec3 col=mix(vec3(0.008,0.07,0.05),vec3(0.02,0.23,0.165),pow(skyT,1.6));
+       col=mix(col,vec3(0.07,0.55,0.39),pow(skyT,7.0)*0.9);
+       // cahaya horizon di belakang logo
+       float glow=exp(-pow((p.x-par*0.10)*1.15,2.0))*exp(-abs(p.y-horizon)*3.4);
+       col+=vec3(0.10,0.55,0.36)*glow*0.55;
+       // aksen merah hemat: titik cahaya jauh di kanan horizon
+       float redD=length(vec2(p.x-(0.95+par*0.05),p.y-(horizon+0.035)));
+       col+=vec3(0.85,0.16,0.12)*exp(-redD*redD*900.0)*0.8;
+       col+=vec3(0.55,0.08,0.06)*exp(-redD*redD*60.0)*0.18;
+       // bintang (parallax paling jauh, kelip sangat halus)
+       vec2 sp=vec2(p.x+par*0.03,p.y)*vec2(90.0,90.0);
+       vec2 cell=floor(sp); float h=hash(cell);
+       vec2 fp=fract(sp)-0.5;
+       float star=smoothstep(0.10,0.0,length(fp))*step(0.965,h);
+       star*=0.55+0.45*sin(uTime*0.7+h*40.0);
+       col+=vec3(0.85,1.0,0.92)*star*smoothstep(horizon+0.05,0.55,p.y)*0.8;
+       // awan/kabut tinggi gelap
+       float cloud=fbm(vec2(p.x*1.4+par*0.06+uTime*0.004,p.y*2.6));
+       col=mix(col,vec3(0.01,0.09,0.065),smoothstep(0.45,0.85,cloud)*0.45*smoothstep(horizon,0.9,p.y));
+       // pegunungan berlapis (jauh -> dekat), parallax beda kedalaman
+       float m1=horizon+0.02+ridge(p.x*0.85+par*0.05+3.1,1.7)*0.27+parY;
+       col=mix(col,vec3(0.012,0.13,0.095),smoothstep(0.012,-0.012,p.y-m1));
+       float m2=horizon+0.005+ridge(p.x*1.15+par*0.11+8.4,4.2)*0.17+parY;
+       col=mix(col,vec3(0.006,0.075,0.055),smoothstep(0.010,-0.010,p.y-m2));
+       // garis pohon/karang gelap tepat di horizon, bergerigi halus
+       float tree=horizon+0.012+ridge(p.x*3.4+par*0.20+1.3,7.9)*0.075
+                  +0.018*noise(vec2(p.x*46.0+par*9.0,3.0));
+       float treeMask=smoothstep(0.006,-0.006,p.y-tree);
+       col=mix(col,vec3(0.002,0.028,0.020),treeMask);
+       // air di bawah horizon: refleksi langit/cahaya + riak
+       if(p.y<horizon){
+         float depth=horizon-p.y;
+         float ripple=sin(p.y*160.0+fbm(vec2(p.x*6.0,p.y*22.0-uTime*0.05))*9.0)*0.5+0.5;
+         vec3 water=mix(vec3(0.03,0.27,0.195),vec3(0.005,0.065,0.048),smoothstep(0.0,0.82,depth));
+         water+=vec3(0.08,0.45,0.30)*exp(-pow((p.x-par*0.10)*1.5,2.0))*exp(-depth*2.6)*0.5;
+         water+=vec3(0.5,0.07,0.05)*exp(-pow(p.x-(0.95+par*0.05),2.0)*160.0)*exp(-depth*3.0)*0.35;
+         // siluet pegunungan terpantul, terdistorsi riak
+         float rx=p.x+sin(p.y*90.0+uTime*0.35)*0.006*(0.3+depth);
+         float rm=horizon-0.01-ridge(rx*1.15+par*0.11+8.4,4.2)*0.10;
+         water=mix(water,vec3(0.004,0.05,0.038),smoothstep(-0.01,0.03,p.y-rm)*0.8);
+         float rt=horizon-0.012-ridge(rx*3.4+par*0.20+1.3,7.9)*0.035;
+         water=mix(water,vec3(0.001,0.02,0.015),smoothstep(-0.008,0.02,p.y-rt)*0.85);
+         water*=0.92+ripple*0.13;
+         water+=vec3(0.35,0.8,0.6)*pow(ripple,14.0)*exp(-depth*2.2)*0.10;
+         col=water;
+       }
+
+       // bebek siluet kecil berenang pelan + refleksi + riak halus
+       for(int i=0;i<3;i++){
+         float fi=float(i);
+         float speed=0.028+fi*0.007;
+         float range=uAsp*2.0+1.2;
+         float dx=mod(uTime*speed+fi*1.73+0.6,range)-range*0.5;
+         float dy=horizon-0.30-fi*0.13+sin(uTime*0.9+fi*2.1)*0.006;
+         float sc=0.085-fi*0.014;
+         vec2 dc=vec2(dx+par*0.04,dy);
+         float rip=sin(length((p-dc)*vec2(1.0,2.6))*46.0-uTime*2.2)*0.5+0.5;
+         float ripMask=exp(-length((p-dc)*vec2(1.0,2.6))*7.0)*pow(rip,6.0);
+         col+=vec3(0.30,0.75,0.55)*ripMask*0.10;
+         vec2 rp=vec2(p.x+sin(p.y*90.0+uTime*0.8+fi)*0.005,
+                      dc.y-0.055*sc*10.0-(p.y-dc.y)*0.85);
+         col=mix(col,vec3(0.004,0.05,0.038),duckAt(rp,dc,sc,1.0)*0.35);
+         col=mix(col,vec3(0.002,0.022,0.016),duckAt(p,dc,sc,1.0)*0.94);
+       }
+       // rerumputan tepi bawah, dua lapis, bergoyang lembut
+       for(int row=0;row<2;row++){
+         float fr=float(row);
+         float density=64.0-fr*22.0;
+         float gx=p.x*density+fr*37.0+par*(6.0-fr*3.0);
+         float id=floor(gx); float f=fract(gx)-0.5;
+         float hh=hash(vec2(id,fr*7.0));
+         float tall=(0.10+0.15*hh)*(0.72+0.55*abs(p.x)/max(uAsp,0.6))*(1.0-fr*0.28);
+         float t=(p.y+1.0)/max(tall,0.001);
+         float sway=sin(uTime*1.15+id*1.7+fr)*0.10*t*t;
+         float blade=step(hh,0.82)*step(0.0,t)*step(t,1.0)
+                    *smoothstep(0.20*(1.0-t)+0.03,0.0,abs(f-sway));
+         vec3 gcol=mix(vec3(0.002,0.030,0.020),vec3(0.02,0.16,0.10),t*(0.5+fr*0.3));
+         col=mix(col,gcol,blade*(0.96-fr*0.25));
+       }
+       // kabut horizon + vignette
+       col=mix(col,vec3(0.06,0.34,0.25),exp(-abs(p.y-horizon)*16.0)*0.20);
+       float vig=smoothstep(1.55,0.45,length(vec2(p.x*0.72,p.y+0.05)));
+       col*=0.42+0.58*vig;
+       gl_FragColor=vec4(col,1.0); }`);
+  const bgBuf=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+
   const ptProg = program(
     `attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uMVP; uniform float uSize; uniform float uH;
      varying vec3 vCol;
@@ -1017,75 +1121,8 @@ function initRoomStage(){
      void main(){ vec2 c=gl_PointCoord-0.5; if(dot(c,c)>0.25) discard;
        gl_FragColor=vec4(vCol,1.0); }`);
 
-  let batches = [];       // {posBuf,norBuf,idxBuf,count,base,emis}
   let pt = null;          // partikel logo 3D
-  const camPos = [0,2.1,2.6];
-
-  function accessorData(g, bin, idx){
-    const a=g.accessors[idx], bv=g.bufferViews[a.bufferView];
-    const comp={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
-    const ncomp={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
-    const off=(bv.byteOffset||0)+(a.byteOffset||0);
-    if(bv.byteStride && bv.byteStride!==comp.BYTES_PER_ELEMENT*ncomp){
-      const out=new comp(a.count*ncomp), src=new DataView(bin);
-      const get={5126:"getFloat32",5125:"getUint32",5123:"getUint16"}[a.componentType];
-      for(let i=0;i<a.count;i++) for(let k=0;k<ncomp;k++)
-        out[i*ncomp+k]=src[get](off+i*bv.byteStride+k*comp.BYTES_PER_ELEMENT,true);
-      return out;
-    }
-    return new comp(bin, off, a.count*ncomp);
-  }
-
-  function buildRoom(g, bin){
-    const byMat = new Map();
-    const nodes = g.nodes||[];
-    const walk = (ni, parent) => {
-      const n=nodes[ni]; if(!n) return;
-      // Logo solid referensi Blender tidak dirender: logo web partikel saja.
-      // PedestalLogo/RingPedestal/TiangLogo tetap tampil.
-      if(n.name==="Logo3D_t" || n.name==="Logo3D_D") return;
-      const local = n.matrix ? n.matrix : M.trs(n.translation||[0,0,0], n.rotation||[0,0,0,1], n.scale||[1,1,1]);
-      const world = parent ? M.mul(parent, local) : local;
-      if(n.mesh!==undefined){
-        for(const prim of g.meshes[n.mesh].primitives){
-          const mat = g.materials && prim.material!==undefined ? g.materials[prim.material] : null;
-          const pbr = mat && mat.pbrMetallicRoughness || {};
-          const base = pbr.baseColorFactor || [0.5,0.5,0.5,1];
-          if(base[3] < 0.05) continue; // volumetrik palsu: lewati, hindari artefak transparan
-          const emis = mat && mat.emissiveFactor ? mat.emissiveFactor.slice() : [0,0,0];
-          const es = mat && mat.extensions && mat.extensions.KHR_materials_emissive_strength;
-          if(es && es.emissiveStrength) for(let i=0;i<3;i++) emis[i]*=Math.min(es.emissiveStrength,2.2);
-          const key = prim.material===undefined ? -1 : prim.material;
-          if(!byMat.has(key)) byMat.set(key,{pos:[],nor:[],idx:[],base:base.slice(0,3),emis});
-          const B=byMat.get(key), base0=B.pos.length/3;
-          const P=accessorData(g,bin,prim.attributes.POSITION);
-          const N=prim.attributes.NORMAL!==undefined ? accessorData(g,bin,prim.attributes.NORMAL) : null;
-          const m=world;
-          for(let i=0;i<P.length;i+=3){
-            const x=P[i],y=P[i+1],z=P[i+2];
-            B.pos.push(m[0]*x+m[4]*y+m[8]*z+m[12], m[1]*x+m[5]*y+m[9]*z+m[13], m[2]*x+m[6]*y+m[10]*z+m[14]);
-            if(N){ const nx=N[i],ny=N[i+1],nz=N[i+2];
-              let ox=m[0]*nx+m[4]*ny+m[8]*nz, oy=m[1]*nx+m[5]*ny+m[9]*nz, oz=m[2]*nx+m[6]*ny+m[10]*nz;
-              const l=Math.hypot(ox,oy,oz)||1; B.nor.push(ox/l,oy/l,oz/l);
-            } else B.nor.push(0,1,0);
-          }
-          if(prim.indices!==undefined){ const I=accessorData(g,bin,prim.indices);
-            for(let i=0;i<I.length;i++) B.idx.push(base0+I[i]);
-          } else for(let i=0;i<P.length/3;i++) B.idx.push(base0+i);
-        }
-      }
-      (n.children||[]).forEach(c=>walk(c,world));
-    };
-    (g.scenes[g.scene||0].nodes||[]).forEach(ni=>walk(ni,null));
-    batches=[...byMat.values()].map(B=>{
-      const mk=(arr,target)=>{ const b=gl.createBuffer(); gl.bindBuffer(target,b);
-        gl.bufferData(target,arr,gl.STATIC_DRAW); return b; };
-      return { posBuf:mk(new Float32Array(B.pos),gl.ARRAY_BUFFER),
-               norBuf:mk(new Float32Array(B.nor),gl.ARRAY_BUFFER),
-               idxBuf:mk(new Uint32Array(B.idx),gl.ELEMENT_ARRAY_BUFFER),
-               count:B.idx.length, base:B.base, emis:B.emis };
-    });
-  }
+  const camPos = [0,0.55,3.6];
 
   function buildParticles(img){
     const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
@@ -1192,27 +1229,25 @@ function initRoomStage(){
     resize();
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2; // 0 depan, .25 samping, .5 belakang, .75 samping, 1 depan
-    const rx=3.35, rz=3.55;
+    const rx=3.6, rz=3.6;
     camPos[0]=LOGO.x+Math.sin(ang)*rx;
     camPos[2]=LOGO.z+Math.cos(ang)*rz;
-    camPos[1]=2.12+Math.sin(ang*2)*0.14;
-    const mvp=M.mul(M.persp(0.96,asp,0.08,40), M.look(camPos,[LOGO.x,LOGO.y-0.06,LOGO.z],[0,1,0]));
-    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.clearColor(0.008,0.045,0.028,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(roomProg);
-    gl.uniformMatrix4fv(gl.getUniformLocation(roomProg,"uMVP"),false,mvp);
-    gl.uniform3fv(gl.getUniformLocation(roomProg,"uCam"),camPos);
-    const aPos=gl.getAttribLocation(roomProg,"aPos"), aNor=gl.getAttribLocation(roomProg,"aNor");
-    gl.enableVertexAttribArray(aPos); gl.enableVertexAttribArray(aNor);
-    const uBase=gl.getUniformLocation(roomProg,"uBase"), uEmis=gl.getUniformLocation(roomProg,"uEmis");
-    for(const B of batches){
-      gl.bindBuffer(gl.ARRAY_BUFFER,B.posBuf); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,B.norBuf); gl.vertexAttribPointer(aNor,3,gl.FLOAT,false,0,0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,B.idxBuf);
-      gl.uniform3fv(uBase,B.base); gl.uniform3fv(uEmis,B.emis);
-      gl.drawElements(gl.TRIANGLES,B.count,gl.UNSIGNED_INT,0);
-    }
-    gl.disableVertexAttribArray(aNor);
+    camPos[1]=0.55+Math.sin(ang*2)*0.12;
+    const mvp=M.mul(M.persp(0.96,asp,0.08,40), M.look(camPos,[LOGO.x,LOGO.y-0.05,LOGO.z],[0,1,0]));
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.clearColor(0.004,0.035,0.024,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    // latar lanskap prosedural, parallax mengikuti sudut orbit
+    gl.useProgram(bgProg);
+    gl.uniform1f(gl.getUniformLocation(bgProg,"uAng"),ang);
+    gl.uniform1f(gl.getUniformLocation(bgProg,"uTime"),reduced?0:performance.now()/1000);
+    gl.uniform1f(gl.getUniformLocation(bgProg,"uAsp"),asp);
+    const bPos=gl.getAttribLocation(bgProg,"aPos");
+    gl.enableVertexAttribArray(bPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
+    gl.vertexAttribPointer(bPos,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.disableVertexAttribArray(bPos);
+    gl.enable(gl.DEPTH_TEST);
     if(pt){
       gl.useProgram(ptProg);
       gl.uniformMatrix4fv(gl.getUniformLocation(ptProg,"uMVP"),false,mvp);
@@ -1268,95 +1303,14 @@ function initRoomStage(){
   function fallback(){
     if(destroyed||fallbackDone) return; fallbackDone=true;
     stage.classList.remove("gl-ready");
-    initHeroParticles(); initRoomScroll();
-  }
-
-  /* Format kustom DPR1 (model/kompres_ruang.py): merge per material,
-     posisi kuantisasi 15-bit, normal 7-bit, delta+varint zigzag,
-     tiga stream terpisah, gzip. 3,84 MB GLB -> ~260 KB.
-     Browser tanpa DecompressionStream jatuh ke GLB asli. */
-  function buildRoomPacked(buf){
-    const dv=new DataView(buf);
-    if(dv.getUint32(0,true)!==0x31525044) throw new Error("bukan DPR1");
-    const hlen=dv.getUint32(4,true);
-    const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hlen)));
-    const bytes=new Uint8Array(buf);
-    const s0=8+hlen, s1=s0+h.streams[0], s2=s1+h.streams[1], s3=s2+h.streams[2];
-    if(s3!==buf.byteLength) throw new Error("DPR1 panjang stream salah");
-    let pc=s0, ic=s2;
-    const readVar=cur=>{ let r=0, m=1, b;
-      do{ b=bytes[cur.p++]; r+=(b&127)*m; m*=128; }while(b&128);
-      return (r%2)?-(r+1)/2:r/2; };
-    const pCur={p:pc}, iCur={p:ic};
-    let nc=s1;
-    const norBytes=new Int8Array(buf);
-    batches=h.mats.map(mt=>{
-      const pos=new Float32Array(mt.v*3), nor=new Float32Array(mt.v*3);
-      const prev=[0,0,0];
-      for(let i=0;i<mt.v;i++){
-        for(let k=0;k<3;k++){ prev[k]+=readVar(pCur);
-          pos[i*3+k]=h.mn[k]+prev[k]/h.posMax*h.span[k]; }
-        for(let k=0;k<3;k++) nor[i*3+k]=norBytes[nc++]*h.norStep/127;
-      }
-      const idx=new Uint32Array(mt.i); let prevI=0;
-      for(let i=0;i<mt.i;i++){ prevI+=readVar(iCur);
-        if(prevI<0||prevI>=mt.v) throw new Error("DPR1 indeks di luar rentang");
-        idx[i]=prevI; }
-      const mk=(arr,target)=>{ const b=gl.createBuffer(); gl.bindBuffer(target,b);
-        gl.bufferData(target,arr,gl.STATIC_DRAW); return b; };
-      return { posBuf:mk(pos,gl.ARRAY_BUFFER), norBuf:mk(nor,gl.ARRAY_BUFFER),
-               idxBuf:mk(idx,gl.ELEMENT_ARRAY_BUFFER),
-               count:mt.i, base:mt.b, emis:mt.e };
-    });
-    if(pCur.p!==s1||nc!==s2||iCur.p!==s3) throw new Error("DPR1 stream tidak habis tepat");
-  }
-
-  async function fetchProgress(url){
-    const res=await fetch(url);
-    if(!res.ok) throw new Error(url+" "+res.status);
-    const total=+res.headers.get("content-length")||0;
-    if(!(res.body && res.body.getReader)) return res.arrayBuffer();
-    const reader=res.body.getReader(); const chunks=[]; let got=0;
-    for(;;){ const {done,value}=await reader.read(); if(done) break;
-      chunks.push(value); got+=value.length;
-      const pct=total?Math.min(96,got/total*96):Math.min(96,got/40000);
-      loadState.done=Math.max(loadState.done,pct); }
-    const buf=new Uint8Array(got); let o=0;
-    for(const c of chunks){ buf.set(c,o); o+=c.length; }
-    return buf.buffer;
-  }
-
-  async function loadPacked(){
-    const gz=await fetchProgress("assets/ruang3d/ruang-dpt.bin.gz");
-    const stream=new Blob([gz]).stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    buildRoomPacked(await new Response(stream).arrayBuffer());
-  }
-
-  async function loadGLB(){
-    const buf=await fetchProgress("assets/ruang3d/ruang-dpt.glb");
-    const dv=new DataView(buf);
-    if(dv.getUint32(0,true)!==0x46546C67) throw new Error("bukan GLB");
-    const jlen=dv.getUint32(12,true);
-    const g=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jlen)));
-    let bin=null, off=20+jlen;
-    while(off<buf.byteLength){ const len=dv.getUint32(off,true), type=dv.getUint32(off+4,true);
-      if(type===0x004E4942) bin=buf.slice(off+8,off+8+len);
-      off+=8+len; }
-    if(!bin) throw new Error("GLB tanpa BIN");
-    buildRoom(g,bin);
+    stage.classList.add("landscape-fallback");
+    initHeroParticles();
   }
 
   async function load(){
-    let packed=false;
-    if(typeof DecompressionStream!=="undefined" &&
-       typeof Blob!=="undefined" && Blob.prototype.stream){
-      try{ await loadPacked(); packed=true; }
-      catch(e){ packed=false; } // jatuh ke GLB asli di bawah
-    }
-    if(!packed) await loadGLB();
     const img=new Image();
     await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src="logo-dpt.webp"; });
+    loadState.done=70;
     buildParticles(img);
     loadState.done=100;
   }
@@ -1407,8 +1361,8 @@ function initRoomStage(){
     enter.disabled = true;
     box.classList.add("welcoming");
     document.body.classList.add("entered");
-    // langsung ke ruangan: scroll orbit + acak partikel aktif sejak klik,
-    // sambutan hanya lapisan teks singkat di atas ruangan.
+    // langsung ke lanskap: scroll orbit + acak partikel aktif sejak klik,
+    // sambutan hanya lapisan teks singkat di atas lanskap.
     document.body.classList.remove("gate-lock");
     setTimeout(() => document.body.classList.add("welcomed"), reduced ? 1600 : 2900);
     setTimeout(() => {
@@ -1426,9 +1380,9 @@ function initRoomStage(){
   const startedAt = performance.now();
   const iv = setInterval(() => {
     p = Math.min(100, p + Math.random()*11 + 4);
-    // Bar mengikuti kesiapan ruangan WebGL (unduh GLB) yang sebenarnya:
+    // Bar mengikuti kesiapan lanskap + logo partikel yang sebenarnya:
     // Masuk baru muncul sesudah model siap, kecuali lewat 8 detik
-    // (fallback frame lama tetap aman bila model belum/gagal dimuat).
+    // (fallback gradasi CSS tetap aman).
     const st = window.__dptRoomFrames;
     const real = st ? st.done/st.total : 1;
     const timedOut = performance.now()-startedAt > 8000;

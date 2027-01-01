@@ -1005,3 +1005,13 @@ body.entered main{animation:roomEnterJernih .95s var(--ease) both}
 .room-stage{height:430svh}
 @media(max-width:900px){.room-stage{height:380svh}}
 @media(prefers-reduced-motion:reduce){.room-stage{height:auto;min-height:100svh}}
+
+
+/* ===== lanskapdpt: latar malam prosedural hijau DPT, logo partikel orbit ===== */
+.room-render{background:linear-gradient(180deg,#02120c 0%,#06382a 46%,#0d5c43 58%,#06382a 60%,#021a12 100%)}
+.room-stage.gl-ready .room-gl{display:block}
+.room-stage.landscape-fallback .room-gl{display:none}
+.room-stage.landscape-fallback .room-render{background:
+  radial-gradient(ellipse 70% 34% at 50% 58%,rgba(46,204,140,.35),transparent 70%),
+  linear-gradient(180deg,#02120c 0%,#06382a 44%,#0d5c43 57%,#04231a 59%,#021a12 100%)}
+.room-copy::before{background:radial-gradient(ellipse 58% 62% at 34% 78%,rgba(1,12,7,.55),rgba(1,12,7,.28) 46%,transparent 72%)}
