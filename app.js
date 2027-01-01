@@ -43,10 +43,10 @@ const ARTICLES = [
 ];
 
 const I18N = {
-  id:{navHome:"Beranda",navAbout:"Tentang Kami",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
+  id:{navHome:"Beranda",navAbout:"Tentang Kami",navAboutShort:"Tentang",navServices:"Layanan",navProducts:"Produk Jasa",navBlog:"Blog",navCareer:"Karier",navContact:"Kontak",navCta:"Hubungi Kami",
     footerTag:"Mitra transformasi digital untuk fundraising, marketing, dan solusi IT yang amanah, terukur, dan berdampak.",footerServices:"Layanan",footerCompany:"Perusahaan",footerContact:"Kontak",footerHours:"Senin–Jumat, 09.00–17.00 WIB",legalTerms:"Syarat & Ketentuan",legalPrivacy:"Kebijakan Privasi",
     chatSub:"Jawaban cepat seputar layanan kami",chatSend:"Kirim",},
-  en:{navHome:"Home",navAbout:"About Us",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
+  en:{navHome:"Home",navAbout:"About Us",navAboutShort:"About",navServices:"Services",navProducts:"Service Products",navBlog:"Blog",navCareer:"Careers",navContact:"Contact",navCta:"Contact Us",
     footerTag:"Your digital transformation partner for fundraising, marketing, and IT solutions that are trustworthy, measurable, and impactful.",footerServices:"Services",footerCompany:"Company",footerContact:"Contact",footerHours:"Monday–Friday, 09.00–17.00 WIB",legalTerms:"Terms & Conditions",legalPrivacy:"Privacy Policy",
     chatSub:"Quick answers about our services",chatSend:"Send"}
 };
@@ -72,7 +72,8 @@ try { cart = JSON.parse(localStorage.getItem("dpt-cart") || "{}"); } catch(e){ c
 function saveCart(){ localStorage.setItem("dpt-cart", JSON.stringify(cart)); renderCartCount(); }
 function cartCount(){ return Object.values(cart).reduce((a,b)=>a+b,0); }
 function renderCartCount(){
-  const c = $("#cartCount"), n = cartCount();
+  const c = $("#cartCount"); if(!c) return;
+  const n = cartCount();
   c.textContent = n; c.hidden = n === 0;
 }
 function addToCart(slug){
@@ -562,13 +563,7 @@ function initCounters(){
 /* ================= header: menu, tema, bahasa ================= */
 function closeMenu(){
   $("#mainNav").classList.remove("open");
-  $("#menuBtn").setAttribute("aria-expanded","false");
 }
-$("#siteHeader").classList.add("scrolled");
-$("#menuBtn").addEventListener("click", ()=>{
-  const nav = $("#mainNav"), open = nav.classList.toggle("open");
-  $("#menuBtn").setAttribute("aria-expanded", open);
-});
 function applyTheme(theme){
   document.documentElement.dataset.theme = theme;
   localStorage.setItem("dpt-theme", theme);
