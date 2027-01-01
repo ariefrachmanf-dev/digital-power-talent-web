@@ -1428,6 +1428,10 @@ function initRoomStage(){
   const partBtns=partNav?[...partNav.querySelectorAll("[data-gopart]")]:[];
   const smooth01=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
     return t*t*(3-2*t); };
+  // Quintic (smootherstep): turunan nol di kedua ujung, rasa
+  // ease editorial panjang seperti scrub title sequence video.
+  const smoother01=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
+    return t*t*t*(t*(t*6-15)+10); };
   let partDominant=-1, partSideRight=false;
   let lastOrbitInputAt=0; // untuk dwell/magnetic settle sesudah input berhenti
   /* Orbit LINEAR terbatas: pusat part 1 (0 derajat) sampai pusat
@@ -1462,14 +1466,15 @@ function initRoomStage(){
     }
     return atEnd;
   }
-  /* Bobot part asimetris seperti timeline editing: part yang akan
-     masuk (off<0) naik lebih awal dan penuh di -24 derajat, part
-     yang keluar (off>0) bertahan sampai +20 lalu hilang di +34.
-     Di batas 30 derajat bobot masuk ~0,62 dan keluar ~0,21, jadi
-     tidak ada ghost dobel lama yang sama-sama setengah pudar. */
+  /* Bobot kontainer part sengaja lebar dan nyaris penuh selama
+     transisi (pola editorial referensi): yang mengatur timbul/
+     hilang adalah reveal per elemen di bawah, bukan crossfade
+     kontainer. Dengan begitu di batas part tidak ada momen
+     kosong/ghost: bab keluar naik memudar di atas, bab masuk
+     timbul dari bawah lewat mask, keduanya terpisah vertikal. */
   function partWeight(off){
     const d=Math.abs(off);
-    return off<0 ? 1-smooth01(24,38,d) : 1-smooth01(20,34,d);
+    return off<0 ? 1-smoother01(36,48,d) : 1-smoother01(36,46,d);
   }
   function partWeights(deg){
     const w=[];
@@ -1479,17 +1484,24 @@ function initRoomStage(){
     }
     return w;
   }
-  /* Progress reveal per elemen, di-scrub oleh sudut kamera seperti
-     keyframe video: masuk berurutan (kicker -> judul per baris ->
-     isi/list -> CTA) mulai -38 derajat, semua penuh di -17 derajat;
-     keluar urutan terbalik mulai +16 derajat. Putar balik arah =
-     animasi berjalan mundur persis, tanpa lompatan. */
-  function revealProgress(off,i,count){
-    const enter=smooth01(-38+i*1.6,-28+i*1.6,off);
-    const exitStart=16+(count-1-i)*1.0;
-    const exit=1-smooth01(exitStart,exitStart+9,off);
-    return Math.min(enter,exit);
+  /* Reveal per elemen di-scrub sudut kamera, pola teks editorial
+     referensi (diambil rasanya, bukan aset/kode/layout): masuk
+     perlahan per baris/kata lewat mask clip + translateY dari
+     bawah + opacity + blur sangat halus + tracking mengendur,
+     stagger panjang kicker -> judul per baris -> isi/list -> CTA,
+     hold lama penuh -16..+18 derajat di sekitar pusat part, lalu
+     keluar naik memudar blur urutan terbalik sebelum bab berikut
+     penuh. Semua fungsi murni dari sudut: putar balik = animasi
+     mundur persis, tanpa lompatan. Di batas part (30 derajat)
+     judul bab masuk ~0,82 di bawah dan judul bab keluar ~0,68
+     di atas, jadi tidak pernah ada momen teks kosong. */
+  function revealState(off,i,count){
+    const f=count>1?i/(count-1):0;
+    const enter=smoother01(-44+f*10,-26+f*10,off);
+    const exit=1-smoother01(18+(1-f)*8,32+(1-f)*8,off);
+    return {enter,exit,p:Math.min(enter,exit)};
   }
+  function revealProgress(off,i,count){ return revealState(off,i,count).p; }
   /* Dwell magnetik halus: hanya bila input sudah berhenti >750ms,
      tidak sedang drag, target dekat kamera, dan berhenti dalam
      15 derajat dari pusat part. Target digeser pelan ke pusat
@@ -1521,24 +1533,31 @@ function initRoomStage(){
     const deg=(((phase%1)+1)%1)*360;
     updateSceneEnd(phase);
     const w=partWeights(deg);
-    let dom=0; for(let i=1;i<PART_COUNT;i++) if(w[i]>w[dom]) dom=i;
+    // Dominan = pusat part terdekat (bobot kontainer kini lebar,
+    // jadi tidak dipakai menentukan bab aktif/indikator/CTA).
+    const dom=Math.max(0,Math.min(PART_COUNT-1,Math.round(deg/PART_DEG)));
     partEls.forEach((el,i)=>{
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
       const visible=w[i]>0.01;
       el.style.opacity=w[i].toFixed(3);
-      el.style.transform=`scale(${(0.992+0.008*w[i]).toFixed(4)})`;
+      el.style.transform=`scale(${(0.996+0.004*w[i]).toFixed(4)})`;
       el.style.visibility=visible?"visible":"hidden";
       el.classList.toggle("is-active",i===dom&&w[i]>0.6);
       // Hanya part terlihat (maks dua) yang dianimasikan per frame.
       if(visible||partWasVisible[i]){
         const items=partReveal[i], n=items.length;
         items.forEach((item,j)=>{
-          const rv=reduced?1:revealProgress(off,j,n);
-          item.style.setProperty("--rv",rv.toFixed(3));
+          const st=reduced?{enter:1,exit:1,p:1}:revealState(off,j,n);
+          item.style.setProperty("--rv",st.p.toFixed(3));
+          // Masuk dari bawah-kanan halus, keluar naik ke kiri
+          // mengikuti arah putaran; skew sangat kecil seperti
+          // distorsi editorial sesaat di referensi.
           item.style.setProperty("--rv-x",
-            `${(-Math.max(-38,Math.min(38,off))*0.42*(1-rv*0.45)).toFixed(1)}px`);
+            `${((1-st.enter)*12-(1-st.exit)*16).toFixed(1)}px`);
           item.style.setProperty("--rv-y",
-            `${((1-rv)*16+off*0.07).toFixed(1)}px`);
+            `${((1-st.enter)*20-(1-st.exit)*26).toFixed(1)}px`);
+          item.style.setProperty("--rv-skew",
+            `${((1-st.enter)*-1.6+(1-st.exit)*1.2).toFixed(2)}deg`);
         });
         partCounts[i].forEach(c=>{
           const p=reduced?1:revealProgress(off,Math.max(0,n-2),n);
@@ -1593,6 +1612,8 @@ function initRoomStage(){
   window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:partWeights,
     weight:partWeight,revealProgress,magneticSettleTarget,
     settle:{idleMs:750,radiusDeg:15,maxDegPerSec:0.014*360},
+    textTiming:{enterDeg:[-44,-16],holdDeg:[-16,18],exitDeg:[18,40],
+      pattern:"mask-rise+opacity+soft-blur+tracking-relax, scrubbed, exact-reverse"},
     ranges:[[0,30],[30,90],[90,150],[150,210],[210,270],[270,300]],
     bounds:{min:ORBIT_MIN,max:ORBIT_MAX,minDeg:0,maxDeg:300,linear:true,wrap:false},
     clampOrbitTarget,onSceneEnd,
@@ -1967,9 +1988,9 @@ function initRoomStage(){
   // target tidak boleh lari jauh di depan posisi kamera sekarang
   // (maks ~16 derajat) supaya sesudah scroll berhenti putaran
   // tidak meluncur kebablasan. Drag/panah memakai batas longgar.
-  const WHEEL_FACTOR=0.000085;     // putaran per px: notch 100px ~3,1 derajat
-  const WHEEL_EVENT_MAX_PX=110;    // maks ~3,4 derajat per event
-  const WHEEL_LEAD_MAX=0.024;      // target maks ~8,6 derajat di depan kamera
+  const WHEEL_FACTOR=0.000072;     // putaran per px: notch 100px ~2,6 derajat
+  const WHEEL_EVENT_MAX_PX=110;    // maks ~2,9 derajat per event
+  const WHEEL_LEAD_MAX=0.021;      // target maks ~7,6 derajat di depan kamera
   const orbitBy=(d,leadMax=Infinity)=>{
     if(reduced) return;
     lastOrbitInputAt=performance.now();
@@ -1989,8 +2010,8 @@ function initRoomStage(){
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
-    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.05*360,
-    dragMaxDegPerSec:0.085*360,keyboardDegPerPress:15};
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.042*360,
+    dragMaxDegPerSec:0.075*360,keyboardDegPerPress:15};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
@@ -2047,8 +2068,8 @@ function initRoomStage(){
     // jadi start, berhenti, dan balik arah terasa seperti operator
     // kamera profesional: ease-in-out halus, tanpa lompatan
     // kecepatan/akselerasi, berhenti menahan sudut tanpa autoplay.
-    // Take sinematik per part: roda/panah maks 18 derajat/detik
-    // (satu part 60 derajat ~3,5 detik saat cruise), drag 30,6 derajat/detik; akselerasi dan jerk jauh lebih
+    // Take sinematik per part: roda/panah maks 15,1 derajat/detik
+    // (satu part 60 derajat ~4,4 detik saat cruise), drag 27 derajat/detik; akselerasi dan jerk jauh lebih
     // lembut, settle lebih panjang tetapi tetap mengejar target
     // dan berhenti menahan sudut tanpa luncuran mengganggu.
     // Dwell magnetik: sesudah input berhenti dekat pusat part,
@@ -2056,11 +2077,11 @@ function initRoomStage(){
     target=magneticSettleTarget(target,current,dt,
       now-lastOrbitInputAt,dragX!==null);
     const err=target-current;
-    const maxVel=dragX!==null?0.085:0.05; // drag 30,6, roda/panah 18 derajat/detik
+    const maxVel=dragX!==null?0.075:0.042; // drag 27, roda/panah 15,1 derajat/detik
     const wantVel=Math.max(-maxVel,Math.min(maxVel,err*2.0));
-    const maxAcc=dragX!==null?0.17:0.10;
+    const maxAcc=dragX!==null?0.15:0.085;
     const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*4.0));
-    const maxJerk=0.34; // putaran/detik^3
+    const maxJerk=0.28; // putaran/detik^3
     orbitAcc+=Math.max(-maxJerk*dt,Math.min(maxJerk*dt,wantAcc-orbitAcc));
     orbitVel+=orbitAcc*dt;
     current+=orbitVel*dt;
