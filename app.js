@@ -1729,9 +1729,6 @@ function initRoomStage(){
   const endDrag=()=>{ dragX=null; };
   stage.addEventListener("pointerup",endDrag);
   stage.addEventListener("pointercancel",endDrag);
-  const prev=$("#orbitPrev"), next=$("#orbitNext");
-  if(prev) prev.addEventListener("click",()=>orbitBy(-1/12));
-  if(next) next.addEventListener("click",()=>orbitBy(1/12));
   addEventListener("keydown",e=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if(e.key==="ArrowLeft") orbitBy(-1/12);

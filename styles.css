@@ -1031,11 +1031,6 @@ main{position:fixed;inset:0;min-height:0;overflow:hidden}
 .room-scroll-cue{bottom:92px}
 body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
 @keyframes roomCueIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:.9;transform:translateX(-50%)}}
-.orbit-btn{position:absolute;top:50%;z-index:8;width:48px;height:48px;border-radius:50%;
-  border:1px solid rgba(201,247,220,.35);background:rgba(2,20,13,.45);color:#eafff2;
-  font-size:22px;line-height:1;backdrop-filter:blur(8px);transform:translateY(-50%)}
-.orbit-btn:hover{background:rgba(10,107,60,.75)}
-.orbit-prev{left:18px}.orbit-next{right:18px}
 .dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:110;
   display:flex;gap:4px;max-width:97vw;overflow-x:auto;scrollbar-width:none;
   padding:7px;border-radius:99px;background:rgba(2,20,13,.72);
@@ -1069,8 +1064,6 @@ body.entered .room-scroll-cue{animation:roomCueIn .9s 1.7s var(--ease) both}
   .panel{top:76px;left:8px;right:8px;bottom:82px;width:auto}
   .room-copy{display:none}
   .room-scroll-cue{bottom:86px;font-size:10px}
-  .orbit-btn{width:42px;height:42px}
-  .orbit-prev{left:10px}.orbit-next{right:10px}
   .dock{bottom:10px;padding:5px}
   .dock a{font-size:12px;padding:9px 12px}
   .chat-fab{bottom:84px}
