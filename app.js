@@ -1207,11 +1207,26 @@ function initRoomStage(){
          vec3 wp=uCam+dir*tBest;
          float s=landSDF(wp.xz);
          if(s<0.0){
-           // daratan: rumput berpetak, pasir tepi pantai, jalan setapak
-           // berbatu dari logo ke selatan, lingkaran tanah di bawah logo
+           // daratan tidak flat: petak besar lembap/kering, rumpun
+           // skala menengah, tekstur mikro, bercak tanah jarang,
+           // lumut dekat tepi air, embun sangat hemat kena cahaya.
            float patch=fbm(wp.xz*0.55);
-           vec3 grass=mix(vec3(0.006,0.075,0.045),vec3(0.02,0.17,0.10),patch);
-           grass*=0.85+0.3*noise(wp.xz*6.0);
+           float clump=noise(wp.xz*1.7+vec2(7.3,2.9))
+                      *0.65+noise(wp.xz*3.9+vec2(1.7,8.4))*0.35;
+           float micro=noise(wp.xz*13.0);
+           vec3 grass=mix(vec3(0.004,0.052,0.033),vec3(0.016,0.155,0.092),patch);
+           grass=mix(grass,vec3(0.030,0.205,0.105),
+                     smoothstep(0.55,0.85,clump)*0.55);
+           grass=mix(grass,vec3(0.002,0.030,0.024),
+                     smoothstep(0.62,0.30,clump)*0.45);
+           grass*=0.78+0.38*micro;
+           float dirt=smoothstep(0.66,0.88,patch*0.6+clump*0.55);
+           grass=mix(grass,vec3(0.045,0.038,0.020),dirt*0.5);
+           grass=mix(grass,vec3(0.010,0.115,0.085),
+                     smoothstep(-0.85,-0.10,s)*0.45);
+           float dew=step(0.986,noise(wp.xz*42.0))
+                    *smoothstep(0.45,0.9,clump);
+           grass+=vec3(0.10,0.22,0.16)*dew*0.35;
            col=grass;
            col=mix(col,vec3(0.16,0.19,0.12),smoothstep(-0.38,-0.02,s)*0.75);
            float px=0.55*sin(wp.z*0.75+0.4);
@@ -1286,70 +1301,167 @@ function initRoomStage(){
        float soft=smoothstep(0.25,0.04,d);
        gl_FragColor=vec4(vCol,vAlpha*soft); }`);
 
-  /* Rerumputan = bilah segitiga pada petak-petak tertentu: tanjung
-     logo, daratan selatan, dan reeds di beberapa titik tepi air.
-     Bukan ring mengelilingi logo. Bergoyang mengikuti angin tetap. */
+  /* Rerumputan natural = bilah pita melengkung 3 segmen (bukan
+     segitiga jarum): lebar pangkal bervariasi, meruncing lembut
+     ke ujung, melengkung bezier + puntir halus, tumbuh berkelompok
+     rumpun dengan celah antar-rumpun, tinggi condong pendek dengan
+     sedikit bilah menjulang. aData: x=t sepanjang bilah, y=fase,
+     z=tint per bilah (2=kepala biji reed), w=kelenturan angin.
+     Angin = hembusan berjalan melintasi tanah + osilasi per bilah
+     beda frekuensi, jadi tidak bergoyang serempak. Tepi bilah dan
+     bilah sangat dekat kamera dilembutkan alpha (rasa depth/blur
+     foreground) agar tidak menutup logo/teks. Tetap sektor tertentu:
+     tanjung logo, daratan selatan, reeds tepi air; bukan ring. */
   const grassProg = program(
-    `attribute vec3 aPos; attribute float aPhase; attribute float aShade;
-     uniform mat4 uMVP; uniform float uTime; varying float vShade; varying float vDist;
-     void main(){ vShade=aShade;
-       vec3 p=aPos;
-       float sway=sin(uTime*1.25+aPhase)*0.078*aShade*aShade;
-       p.x+=0.94*sway; p.z+=0.34*sway;
+    `attribute vec3 aPos; attribute vec4 aData; attribute float aEdge;
+     uniform mat4 uMVP; uniform float uTime;
+     varying float vT; varying float vTint; varying float vDist; varying float vEdge;
+     void main(){ vT=aData.x; vTint=aData.z; vEdge=aEdge;
+       vec3 p=aPos; float t=aData.x;
+       float freq=0.85+0.65*fract(aData.y*0.371);
+       float gust=0.5+0.5*sin(uTime*0.55-(p.x*0.50+p.z*0.34));
+       gust=0.30+0.95*gust*gust;
+       float sway=(sin(uTime*freq+aData.y)
+                  +0.45*sin(uTime*freq*2.27+aData.y*1.71))
+                 *0.042*aData.w*gust*t*t;
+       float flutter=sin(uTime*(freq*3.1)+aData.y*2.3)*0.012*aData.w*t*t*t;
+       p.x+=0.94*sway-0.34*flutter; p.z+=0.34*sway+0.94*flutter;
+       p.y-=sway*sway*2.4*t;
        vec4 mv=uMVP*vec4(p,1.0); vDist=-mv.z; gl_Position=mv; }`,
-    `precision mediump float; varying float vShade; varying float vDist;
+    `precision mediump float;
+     varying float vT; varying float vTint; varying float vDist; varying float vEdge;
      void main(){
-       vec3 col=mix(vec3(0.002,0.028,0.019),vec3(0.03,0.20,0.125),vShade);
+       vec3 root=vec3(0.002,0.026,0.018);
+       vec3 mid =vec3(0.008,0.105,0.064);
+       vec3 tip =vec3(0.045,0.275,0.150);
+       vec3 col=mix(root,mid,smoothstep(0.0,0.55,vT));
+       col=mix(col,tip,pow(vT,1.7));
+       // variasi per bilah: teal gelap <-> hijau terang <-> pucat kering
+       col=mix(col,vec3(0.004,0.070,0.075),smoothstep(0.45,0.0,vTint)*0.55);
+       col=mix(col,vec3(0.075,0.190,0.070),smoothstep(0.72,1.0,vTint)*0.45);
+       // cahaya bulan/horizon menyentuh ujung, pangkal tetap teduh
+       col+=vec3(0.020,0.075,0.050)*pow(vT,3.0)*(0.45+0.55*vTint);
+       if(vTint>1.5) col=mix(vec3(0.030,0.022,0.012),
+                             vec3(0.085,0.058,0.028),vT); // kepala biji
        col=mix(col,vec3(0.05,0.30,0.22),(1.0-exp(-vDist*0.020))*0.6);
-       gl_FragColor=vec4(col,1.0); }`);
+       float alpha=1.0-0.38*abs(vEdge);
+       alpha*=0.42+0.58*smoothstep(0.55,1.45,vDist);
+       alpha*=1.0-0.18*smoothstep(0.85,1.0,vT);
+       gl_FragColor=vec4(col,alpha); }`);
   let grass = null;
   function buildGrass(){
     const mobile = phoneLike();
-    const pos=[], phase=[], shade=[];
+    const pos=[], data=[], edge=[];
     let seed=987654321; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
-    const blade=(bx,bz,baseY,hMin,hMax)=>{
-      const a=rnd()*Math.PI*2, tx=Math.cos(a), tz=Math.sin(a);
-      const w=0.016+rnd()*0.022, h=hMin+rnd()*(hMax-hMin);
-      const lean=(rnd()-0.5)*0.22, ph=rnd()*6.283;
-      pos.push(bx-tx*w,baseY,bz-tz*w,  bx+tx*w,baseY,bz+tz*w,
-               bx+tx*lean,baseY+h,bz+tz*lean);
-      phase.push(ph,ph,ph); shade.push(0,0,1);
+    const gauss=()=>(rnd()+rnd()+rnd()-1.5)/1.5; // -1..1 condong tengah
+    let bladeCount=0;
+    // satu bilah: pita 3 segmen mengikuti lengkung kuadratik,
+    // lebar menyempit halus, bidang bilah memuntir sedikit.
+    const blade=(bx,bz,baseY,h,w,leanDir,leanAmt,tint,flex,seedHead)=>{
+      bladeCount++;
+      const ph=rnd()*6.283;
+      const droop=0.10+rnd()*0.30;               // ujung menunduk
+      const twist=(rnd()-0.5)*1.15;
+      const faceA=rnd()*Math.PI;                 // arah bidang bilah
+      const tipX=bx+Math.cos(leanDir)*leanAmt;
+      const tipZ=bz+Math.sin(leanDir)*leanAmt;
+      const tipY=baseY+h*(1-droop*Math.min(1,leanAmt*1.6));
+      const ctlX=bx+Math.cos(leanDir)*leanAmt*0.22;
+      const ctlZ=bz+Math.sin(leanDir)*leanAmt*0.22;
+      const ctlY=baseY+h*0.58;
+      const levels=[0,0.34,0.68];
+      const ring=[];
+      for(const t of levels){
+        const u=1-t;
+        const cx=u*u*bx+2*u*t*ctlX+t*t*tipX;
+        const cy=u*u*baseY+2*u*t*ctlY+t*t*tipY;
+        const cz=u*u*bz+2*u*t*ctlZ+t*t*tipZ;
+        const half=w*0.5*Math.pow(1-t,0.72)*(0.86+0.14*Math.sin(t*2.4));
+        const a=faceA+twist*t;
+        const sx=Math.cos(a)*half, sz=Math.sin(a)*half;
+        ring.push([cx-sx,cy,cz-sz,t,-1],[cx+sx,cy,cz+sz,t,1]);
+      }
+      const tip=[tipX,tipY,tipZ,1,0];
+      const push=v=>{ pos.push(v[0],v[1],v[2]);
+        data.push(v[3],ph,tint,flex); edge.push(v[4]); };
+      for(let i=0;i<2;i++){
+        push(ring[i*2]); push(ring[i*2+1]); push(ring[i*2+2]);
+        push(ring[i*2+1]); push(ring[i*2+3]); push(ring[i*2+2]);
+      }
+      push(ring[4]); push(ring[5]); push(tip);
+      // sebagian reed berkepala biji: belah ketupat kecil gelap
+      // hangat di dekat ujung, ikut fase/kelenturan bilahnya.
+      if(seedHead){
+        const hx=bx+(tipX-bx)*0.86, hz=bz+(tipZ-bz)*0.86;
+        const hy=baseY+(tipY-baseY)*0.86;
+        const hw=0.020+rnd()*0.012, hh=0.075+rnd()*0.05;
+        const a=faceA, sx=Math.cos(a)*hw, sz=Math.sin(a)*hw;
+        const head=[[hx,hy-hh,hz,0.82,0],[hx-sx,hy,hz-sz,0.92,-1],
+                    [hx+sx,hy,hz+sz,0.92,1],[hx,hy+hh,hz,1,0]];
+        const pushH=v=>{ pos.push(v[0],v[1],v[2]);
+          data.push(v[3],ph,2,flex); edge.push(v[4]); };
+        pushH(head[0]); pushH(head[1]); pushH(head[2]);
+        pushH(head[1]); pushH(head[3]); pushH(head[2]);
+      }
     };
-    // petak tanjung logo (hindari jalan setapak + lingkaran logo)
-    const nTanjung=mobile?520:900;
-    for(let i=0,placed=0;i<nTanjung*4&&placed<nTanjung;i++){
+    /* Rumpun: pusat + sebaran gauss, arah rebah & tint berbagi
+       dalam rumpun dengan jitter per bilah; antar-rumpun ada celah
+       tanah terlihat, kerapatan tidak merata seperti rumput asli. */
+    const clump=(cx,cz,baseY,radius,count,hMin,hMax,wBase,reed)=>{
+      const leanDir=rnd()*Math.PI*2;
+      const tintBase=0.15+rnd()*0.7;
+      const hBias=0.75+rnd()*0.55;
+      for(let i=0;i<count;i++){
+        const bx=cx+gauss()*radius, bz=cz+gauss()*radius;
+        if(Math.hypot(bx,bz)<0.70) continue;              // lingkaran logo
+        if(bz>0.75 && Math.abs(bx-0.55*Math.sin(bz*0.75+0.4))<0.46) continue;
+        const h=(hMin+(hMax-hMin)*Math.pow(rnd(),1.55))*hBias;
+        const w=wBase*(0.7+rnd()*0.85)*(0.8+h*0.35);
+        blade(bx,bz,baseY,h,w,
+              leanDir+(rnd()-0.5)*1.5,
+              h*(0.10+rnd()*0.42),
+              Math.max(0,Math.min(1,tintBase+(rnd()-0.5)*0.45)),
+              0.55+rnd()*0.95,
+              reed && rnd()<0.13);
+      }
+    };
+    // tanjung logo: rumpun tersebar di elips tanjung, celah alami
+    const nClumpT=mobile?62:112;
+    for(let i=0,placed=0;i<nClumpT*5&&placed<nClumpT;i++){
       const a=rnd()*Math.PI*2, r=Math.sqrt(rnd());
-      const bx=0.8+Math.cos(a)*r*2.85, bz=3.4+Math.sin(a)*r*4.45;
-      if(Math.hypot(bx,bz)<0.62) continue;
-      if(bz>0.75 && Math.abs(bx-0.55*Math.sin(bz*0.75+0.4))<0.48) continue;
-      blade(bx,bz,-0.85,0.34,0.78); placed++;
+      const cx=0.8+Math.cos(a)*r*2.8, cz=3.4+Math.sin(a)*r*4.4;
+      if(Math.hypot(cx,cz)<0.85) continue;
+      clump(cx,cz,-0.85,0.16+rnd()*0.30,
+            Math.round((mobile?6:9)*(0.5+rnd())),0.20,0.64,0.030,false);
+      placed++;
     }
-    // petak daratan selatan
-    const nSelatan=mobile?300:520;
-    for(let i=0;i<nSelatan;i++){
-      const bx=-5.5+rnd()*11, bz=5.2+rnd()*4.2;
-      if(Math.abs(bx-0.55*Math.sin(bz*0.75+0.4))<0.48) continue;
-      blade(bx,bz,-0.85,0.36,0.85);
+    // daratan selatan: rumpun lebih jarang, sebagian petak kosong
+    const nClumpS=mobile?40:72;
+    for(let i=0;i<nClumpS;i++){
+      const cx=-5.5+rnd()*11, cz=5.2+rnd()*4.2;
+      if(rnd()<0.22) continue;
+      clump(cx,cz,-0.85,0.20+rnd()*0.38,
+            Math.round((mobile?6:8)*(0.5+rnd())),0.22,0.72,0.032,false);
     }
-    // reeds: rumpun tinggi hanya di titik-titik tepi air tertentu
-    // dua rumpun flank timur/barat khusus parallax foreground saat
-    // kamera lewat samping: dekat jalur arc, bergeser lebih cepat
-    // dari logo/latar, tetapi offset dari sumbu pandang agar tidak
-    // menutup glyph.
+    // reeds tepi air: sub-rumpun tinggi tidak sama rata; dua flank
+    // timur/barat untuk parallax foreground, offset dari glyph dan
+    // dilembutkan alpha saat sangat dekat kamera.
     const reedPatches=[[-2.2,-0.5],[-2.9,1.7],[-1.6,-2.3],[2.9,-1.5],[5.2,2.4],
                        [3.35,1.25],[-3.45,-1.15]];
     for(const [cx,cz] of reedPatches){
-      const n=mobile?95:175;
-      for(let i=0;i<n;i++){
-        const a=rnd()*Math.PI*2, r=Math.sqrt(rnd())*0.75;
-        blade(cx+Math.cos(a)*r,cz+Math.sin(a)*r,-0.88,0.78,1.42);
+      const sub=mobile?3:4;
+      for(let sIdx=0;sIdx<sub;sIdx++){
+        const a=rnd()*Math.PI*2, r=rnd()*0.55;
+        clump(cx+Math.cos(a)*r,cz+Math.sin(a)*r,-0.88,0.14+rnd()*0.22,
+              Math.round((mobile?26:42)*(0.55+rnd()*0.8)),
+              0.62,1.18,0.040,true);
       }
     }
-    grass={ n:pos.length/3, posBuf:gl.createBuffer(),
-            phaseBuf:gl.createBuffer(), shadeBuf:gl.createBuffer() };
+    grass={ n:pos.length/3, blades:bladeCount, posBuf:gl.createBuffer(),
+            dataBuf:gl.createBuffer(), edgeBuf:gl.createBuffer() };
     const up=(buf,arr)=>{ gl.bindBuffer(gl.ARRAY_BUFFER,buf);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW); };
-    up(grass.posBuf,pos); up(grass.phaseBuf,phase); up(grass.shadeBuf,shade);
+    up(grass.posBuf,pos); up(grass.dataBuf,data); up(grass.edgeBuf,edge);
   }
   buildGrass();
 
@@ -1910,25 +2022,30 @@ function initRoomStage(){
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.disableVertexAttribArray(bPos);
     gl.enable(gl.DEPTH_TEST);
-    // rerumputan petak tanjung/selatan + reeds tepi air
+    // rerumputan berumpun tanjung/selatan + reeds tepi air;
+    // alpha tepi/dekat dilembutkan, depth tetap ditulis agar
+    // reeds foreground benar di depan logo (parallax).
     if(grass){
       gl.useProgram(grassProg);
       gl.uniformMatrix4fv(gl.getUniformLocation(grassProg,"uMVP"),false,mvp);
       gl.uniform1f(gl.getUniformLocation(grassProg,"uTime"),nowS);
       const gPos=gl.getAttribLocation(grassProg,"aPos");
-      const gPh=gl.getAttribLocation(grassProg,"aPhase");
-      const gSh=gl.getAttribLocation(grassProg,"aShade");
-      gl.enableVertexAttribArray(gPos); gl.enableVertexAttribArray(gPh);
-      gl.enableVertexAttribArray(gSh);
+      const gData=gl.getAttribLocation(grassProg,"aData");
+      const gEdge=gl.getAttribLocation(grassProg,"aEdge");
+      gl.enableVertexAttribArray(gPos); gl.enableVertexAttribArray(gData);
+      gl.enableVertexAttribArray(gEdge);
       gl.bindBuffer(gl.ARRAY_BUFFER,grass.posBuf);
       gl.vertexAttribPointer(gPos,3,gl.FLOAT,false,0,0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,grass.phaseBuf);
-      gl.vertexAttribPointer(gPh,1,gl.FLOAT,false,0,0);
-      gl.bindBuffer(gl.ARRAY_BUFFER,grass.shadeBuf);
-      gl.vertexAttribPointer(gSh,1,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,grass.dataBuf);
+      gl.vertexAttribPointer(gData,4,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,grass.edgeBuf);
+      gl.vertexAttribPointer(gEdge,1,gl.FLOAT,false,0,0);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLES,0,grass.n);
-      gl.disableVertexAttribArray(gPos); gl.disableVertexAttribArray(gPh);
-      gl.disableVertexAttribArray(gSh);
+      gl.disable(gl.BLEND);
+      gl.disableVertexAttribArray(gPos); gl.disableVertexAttribArray(gData);
+      gl.disableVertexAttribArray(gEdge);
     }
     if(pt){
       gl.useProgram(ptProg);

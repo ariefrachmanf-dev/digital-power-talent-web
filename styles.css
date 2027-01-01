@@ -1677,3 +1677,93 @@ body.entered .scene-parts{animation:sceneIntroIn 1.6s cubic-bezier(.16,1,.3,1) b
    Enam bab hanya judul + isi; kontak bab 6 teks biasa.
    Tombol header/chat/panel/Masuk tidak berubah. */
 .scene-intro,.scene-part,.scene-parts{background:none;box-shadow:none}
+
+/* ===== rumputkaca: tombol Hubungi Kami header bergaya kaca =====
+   Pil besar translucent seperti referensi, diterjemahkan ke warna
+   DPT hijau-teal + putih (bukan ungu): gradasi kaca, border terang
+   tipis, highlight atas, inner glow/shadow, backdrop blur+saturate
+   secukupnya hanya pada tombol ini. Header tetap transparan
+   menyatu; teks + panah bengkok di atas lapisan highlight. */
+body.route-home .site-header:not(.scrolled) .btn-header,
+.site-header .btn-header{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:inline-flex;align-items:center;gap:12px;
+  min-height:54px;padding:14px 30px;border-radius:99px;
+  color:#fff;font-size:15.5px;font-weight:600;letter-spacing:.01em;
+  white-space:nowrap;text-decoration:none;
+  background:linear-gradient(135deg,
+    rgba(196,255,226,.36) 0%,rgba(84,227,154,.20) 38%,
+    rgba(8,92,63,.30) 74%,rgba(168,255,216,.24) 100%);
+  border:1px solid rgba(224,255,238,.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.90),
+    inset 0 -14px 24px rgba(3,58,39,.38),
+    inset 14px 0 26px rgba(255,255,255,.13),
+    inset -10px 0 22px rgba(6,80,55,.22),
+    0 16px 36px rgba(1,24,15,.36),
+    0 2px 12px rgba(84,227,154,.20);
+  backdrop-filter:blur(14px) saturate(1.55);
+  -webkit-backdrop-filter:blur(14px) saturate(1.55);
+  text-shadow:0 1px 10px rgba(1,26,16,.45);
+  transition:background .35s ease,border-color .35s ease,
+    box-shadow .35s ease,transform .3s var(--ease)}
+body.route-home .site-header:not(.scrolled) .btn-header::before,
+.site-header .btn-header::before{
+  content:"";position:absolute;z-index:0;pointer-events:none;
+  left:7%;right:7%;top:2px;height:46%;border-radius:99px;
+  background:linear-gradient(180deg,
+    rgba(255,255,255,.58),rgba(255,255,255,.07));
+  filter:blur(1px)}
+body.route-home .site-header:not(.scrolled) .btn-header::after,
+.site-header .btn-header::after{
+  content:"";position:absolute;z-index:0;pointer-events:none;
+  inset:0;border-radius:inherit;
+  background:linear-gradient(105deg,transparent 32%,
+    rgba(255,255,255,.34) 50%,transparent 68%);
+  transform:translateX(-115%);transition:transform .7s var(--ease)}
+.site-header .btn-header>*{position:relative;z-index:1}
+.site-header .btn-header .btn-arrow{
+  width:19px;height:19px;stroke-width:2;
+  transition:transform .35s var(--ease)}
+body.route-home .site-header:not(.scrolled) .btn-header:hover,
+.site-header .btn-header:hover{
+  color:#fff;text-decoration:none;transform:translateY(-1px);
+  background:linear-gradient(135deg,
+    rgba(214,255,235,.48) 0%,rgba(84,227,154,.30) 40%,
+    rgba(10,110,74,.34) 76%,rgba(190,255,226,.34) 100%);
+  border-color:rgba(240,255,247,.95);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -14px 24px rgba(3,58,39,.34),
+    inset 14px 0 26px rgba(255,255,255,.18),
+    0 20px 42px rgba(1,24,15,.40),
+    0 4px 18px rgba(84,227,154,.34)}
+body.route-home .site-header:not(.scrolled) .btn-header:hover::after,
+.site-header .btn-header:hover::after{transform:translateX(115%)}
+.site-header .btn-header:hover .btn-arrow{transform:translate(2px,-1px)}
+body.route-home .site-header:not(.scrolled) .btn-header:focus-visible,
+.site-header .btn-header:focus-visible{
+  outline:2px solid #54e39a;outline-offset:3px;color:#fff}
+.site-header .btn-header:active{transform:translateY(0) scale(.985)}
+/* HP: tetap target sentuh 44px, tidak menggeser menu dua baris */
+@media(max-width:820px){
+  body.route-home .site-header:not(.scrolled) .btn-header,
+  .site-header .btn-header{
+    min-height:44px;padding:9px 16px;gap:8px;font-size:13px}
+  .site-header .btn-header .btn-arrow{width:15px;height:15px}
+}
+@media(max-width:360px){
+  body.route-home .site-header:not(.scrolled) .btn-header,
+  .site-header .btn-header{padding-inline:12px;font-size:12.5px}
+}
+@media(max-height:540px) and (max-width:1100px){
+  body.route-home .site-header:not(.scrolled) .btn-header,
+  .site-header .btn-header{
+    min-height:44px;padding:8px 14px;font-size:12.5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .site-header .btn-header,
+  .site-header .btn-header::after,
+  .site-header .btn-header .btn-arrow{transition:none}
+  .site-header .btn-header:hover{transform:none}
+}
