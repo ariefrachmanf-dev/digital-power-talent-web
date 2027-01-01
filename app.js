@@ -122,26 +122,9 @@ function marqueeBlock(){
 }
 
 /* ================= views ================= */
-function viewHome(){
+function viewHomeInfo(){
   return `
-  <section class="hero hero-night room-stage">
-   <div class="hero-sticky">
-    <div class="room-render" aria-hidden="true">
-      <canvas class="room-gl" aria-hidden="true"></canvas>
-      <div class="room-vignette"></div>
-    </div>
-    <div class="hero-glyph" aria-hidden="true">
-      <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
-    </div>
-    <div class="room-welcome">
-      <h1>Selamat datang di<br>Digital Power Talent</h1>
-      <p class="room-welcome-sub">Digital fundraising, marketing, dan IT solutions.</p>
-    </div>
-    <div class="room-copy" aria-hidden="true"><p>Lanskap bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
-    <p class="room-scroll-cue" aria-hidden="true"><span></span>Gulir untuk mengitari logo</p>
-   </div>
-  </section>
-
+  <section class="page-hero"><p class="eyebrow">Jelajahi</p><h1>Satu mitra untuk fundraising, marketing, dan IT</h1></section>
   <section class="section section-tight home-services">
     <p class="eyebrow reveal">Layanan Utama</p>
     <h2 class="reveal">Satu mitra untuk fundraising, marketing, dan IT</h2>
@@ -446,14 +429,37 @@ function viewNotFound(){
     <p><a class="btn btn-primary" href="#/">Ke Beranda</a></p></section>`;
 }
 
+
+function viewInfo(){
+  return `<section class="page-hero"><p class="eyebrow">Info &amp; Legal</p>
+    <h1>PT. Digital Power Talent</h1>
+    <p class="lead">Mitra transformasi digital untuk fundraising, marketing, dan solusi IT yang amanah, terukur, dan berdampak.</p></section>
+    <section class="section section-tight"><div class="prose">
+      <h2>Kontak</h2>
+      <p><a href="mailto:admin@digitalpowertalent.com">admin@digitalpowertalent.com</a><br>
+      <a href="${WA}" target="_blank" rel="noopener">0853-8507-7350</a><br>
+      Office Way Kopi, Greenwood Residence, Jl. Raya Kalisuren, Kalisuren, Kec. Tajur Halang, Kabupaten Bogor, Jawa Barat 16320<br>
+      Senin–Jumat, 09.00–17.00 WIB</p>
+      <p><a href="https://www.instagram.com/digitalpowertalent/" target="_blank" rel="noopener">Instagram @digitalpowertalent</a> ·
+      <a href="https://app.digitalpowertalent.com/job-vacancies" target="_blank" rel="noopener">Karier</a></p>
+      <h2>Legal</h2>
+      <p><a href="#/syarat-ketentuan">Syarat &amp; Ketentuan</a><br>
+      <a href="#/disclaimer">Disclaimer</a><br>
+      <a href="#/privasi">Kebijakan Privasi</a></p>
+      <p>© ${new Date().getFullYear()} PT. Digital Power Talent.</p>
+    </div></section>`;
+}
+
 /* ================= router ================= */
 const ROUTES = [
-  {re:/^\/?$/, nav:"home", title:"PT. Digital Power Talent — Digital Fundraising, Marketing & IT Solutions", view:viewHome},
+  {re:/^\/?$/, nav:"home", title:"PT. Digital Power Talent — Digital Fundraising, Marketing & IT Solutions", view:null},
+  {re:/^\/jelajahi$/, nav:"jelajahi", title:"Jelajahi — PT. Digital Power Talent", view:viewHomeInfo},
+  {re:/^\/info$/, nav:"info", title:"Info & Legal — PT. Digital Power Talent", view:viewInfo},
   {re:/^\/tentang$/, nav:"tentang", title:"Tentang Kami — PT. Digital Power Talent", view:viewTentang},
   {re:/^\/layanan$/, nav:"layanan", title:"Layanan — PT. Digital Power Talent", view:viewLayanan},
   {re:/^\/produk-jasa$/, nav:"produk", title:"Produk Jasa — PT. Digital Power Talent", view:viewProduk},
   {re:/^\/produk-jasa\/([\w-]+)$/, nav:"produk", title:"Detail Layanan — PT. Digital Power Talent", view:m=>viewProdukDetail(m[1])},
-  {re:/^\/daftar-minat$/, nav:"", title:"Daftar Minat — PT. Digital Power Talent", view:viewCart},
+  {re:/^\/daftar-minat$/, nav:"minat", title:"Daftar Minat — PT. Digital Power Talent", view:viewCart},
   {re:/^\/blog$/, nav:"blog", title:"Blog — PT. Digital Power Talent", view:viewBlog},
   {re:/^\/blog\/([\w-]+)$/, nav:"blog", title:"Artikel — PT. Digital Power Talent", view:m=>viewBlogDetail(m[1])},
   {re:/^\/faq$/, nav:"faq", title:"FAQ — PT. Digital Power Talent", view:viewFaq},
@@ -470,14 +476,25 @@ function render(){
   const path = currentPath();
   let matched = null, m = null;
   for(const r of ROUTES){ const mm = path.match(r.re); if(mm){ matched = r; m = mm; break; } }
-  const main = $("#main");
   document.body.classList.toggle("route-home", path === "/");
-  if(matched){ document.title = matched.title; main.innerHTML = matched.view(m); }
-  else { document.title = "Halaman Tidak Ditemukan — PT. Digital Power Talent"; main.innerHTML = viewNotFound(); }
-  main.classList.remove("view-enter"); void main.offsetWidth; main.classList.add("view-enter");
-  $$(".main-nav a[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
+  const panel = $("#panel"), body = $("#panelBody");
+  if(matched && matched.view){
+    document.title = matched.title;
+    body.innerHTML = matched.view(m);
+    panel.classList.add("open"); panel.setAttribute("aria-hidden","false");
+    body.scrollTop = 0;
+  } else if(matched){
+    document.title = matched.title;
+    panel.classList.remove("open"); panel.setAttribute("aria-hidden","true");
+  } else {
+    document.title = "Halaman Tidak Ditemukan — PT. Digital Power Talent";
+    body.innerHTML = viewNotFound();
+    panel.classList.add("open"); panel.setAttribute("aria-hidden","false");
+    body.scrollTop = 0;
+  }
+  body.classList.remove("view-enter"); void body.offsetWidth; body.classList.add("view-enter");
+  $$("[data-nav]").forEach(a=>a.classList.toggle("active", !!matched && a.dataset.nav===matched.nav));
   closeMenu();
-  window.scrollTo({top:0, behavior:"instant"});
   bindView(); initReveal(); initCounters(); initRoomStage();
 }
 function bindView(){
@@ -547,7 +564,7 @@ function closeMenu(){
   $("#mainNav").classList.remove("open");
   $("#menuBtn").setAttribute("aria-expanded","false");
 }
-addEventListener("scroll", ()=>{ $("#siteHeader").classList.toggle("scrolled", scrollY > 24); }, {passive:true});
+$("#siteHeader").classList.add("scrolled");
 $("#menuBtn").addEventListener("click", ()=>{
   const nav = $("#mainNav"), open = nav.classList.toggle("open");
   $("#menuBtn").setAttribute("aria-expanded", open);
@@ -950,7 +967,9 @@ function initRoomScroll(){
    Warna malam hijau DPT, bintang, bulan satu sisi, refleksi air.
    Bila WebGL gagal: fallback gradasi CSS + partikel 2D. */
 let roomGLCleanup = null;
+let roomStageStarted=false;
 function initRoomStage(){
+  if(roomStageStarted) return; roomStageStarted=true;
   const stage = document.querySelector(".room-stage");
   if(!stage){ if(heroParticleCleanup){heroParticleCleanup();heroParticleCleanup=null;} if(roomScrollCleanup){roomScrollCleanup();roomScrollCleanup=null;} return; }
   if(roomGLCleanup){ roomGLCleanup(); roomGLCleanup = null; }
@@ -1475,21 +1494,42 @@ function initRoomStage(){
     stage.classList.toggle("room-entered",p>.3);
     stage.classList.toggle("room-deep",p>.72);
   }
-  function readTarget(){
-    const rect=stage.getBoundingClientRect();
-    const travel=Math.max(1,rect.height-innerHeight);
-    target=clamp01(-rect.top/travel);
-  }
+  function readTarget(){ /* orbit dikendalikan drag/roda/panah, bukan scroll halaman */ }
+  const orbitBy=d=>{ if(reduced) return; target+=d; requestTick(); };
+  stage.addEventListener("wheel",e=>{
+    if(e.target.closest(".panel,.dock,.chat-panel")) return;
+    e.preventDefault(); orbitBy((e.deltaY+e.deltaX)*0.00045);
+  },{passive:false});
+  let dragX=null;
+  stage.addEventListener("pointerdown",e=>{
+    if(e.target.closest("button,a,.dock")) return;
+    dragX=e.clientX; stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove",e=>{
+    if(dragX===null) return;
+    const dx=e.clientX-dragX; dragX=e.clientX;
+    orbitBy(-dx*0.0016);
+  },{passive:true});
+  const endDrag=()=>{ dragX=null; };
+  stage.addEventListener("pointerup",endDrag);
+  stage.addEventListener("pointercancel",endDrag);
+  const prev=$("#orbitPrev"), next=$("#orbitNext");
+  if(prev) prev.addEventListener("click",()=>orbitBy(-1/12));
+  if(next) next.addEventListener("click",()=>orbitBy(1/12));
+  addEventListener("keydown",e=>{
+    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if(e.key==="ArrowLeft") orbitBy(-1/12);
+    if(e.key==="ArrowRight") orbitBy(1/12);
+  });
   function tick(now){
     raf=null;
     if(destroyed||!visible||document.hidden||!glReady) return;
     const dt=Math.min(.05,Math.max(.001,(now-last)/1000)); last=now;
-    readTarget();
     // damping frame-rate independent; scroll pelan/cepat mengubah
     // kecepatan sudut, berhenti menahan sudut, scroll naik membalik.
     const k=1-Math.exp(-dt*4.2);
     let step=(target-current)*k;
-    const maxStep=.16*dt; // maks ~58 derajat/detik: tidak pusing, tidak lompat
+    const maxStep=.30*dt; // maks ~58 derajat/detik: tidak pusing, tidak lompat
     step=Math.max(-maxStep,Math.min(maxStep,step));
     current+=step;
     if(Math.abs(target-current)<.0002) current=target;
@@ -1523,19 +1563,17 @@ function initRoomStage(){
     if(destroyed) return;
     glReady=true;
     stage.classList.add("gl-ready");
-    readTarget(); current=reduced?0:target; applyStage(current);
+    current=0; target=0; applyStage(current);
     draw();
     if(reduced) return; // statis: satu frame depan, tanpa orbit scroll
     const io=new IntersectionObserver(en=>{ visible=en[0].isIntersecting; requestTick(); },{threshold:0});
     io.observe(stage);
-    addEventListener("scroll",requestTick,{passive:true});
     addEventListener("resize",requestTick);
     addEventListener("pointermove",onMove,{passive:true});
     document.addEventListener("visibilitychange",requestTick);
     roomGLCleanup=()=>{
       destroyed=true; io.disconnect();
       if(raf) cancelAnimationFrame(raf);
-      removeEventListener("scroll",requestTick);
       removeEventListener("resize",requestTick);
       removeEventListener("pointermove",onMove);
       document.removeEventListener("visibilitychange",requestTick);
@@ -1548,6 +1586,10 @@ function initRoomStage(){
   roomGLCleanup=()=>{ destroyed=true; if(raf) cancelAnimationFrame(raf); roomProgressValue=0; };
 }
 
+$("#panelClose").addEventListener("click",()=>{ location.hash="#/"; });
+addEventListener("keydown",e=>{
+  if(e.key==="Escape" && currentPath()!=="/") location.hash="#/";
+});
 /* ================= gerbang loading sampai masuk beranda ================= */
 (function loader(){
   const fill = $("#loaderFill"), pct = $("#loaderPct"), box = $("#loader");

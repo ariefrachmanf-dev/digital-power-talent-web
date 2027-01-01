@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101dronedanau">
+<link rel="stylesheet" href="styles.css?v=20270101satulayar">
 </head>
 <body>
 <div id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
@@ -77,7 +77,44 @@
   </div>
 </header>
 
-<main id="main" tabindex="-1"></main>
+<main id="main" tabindex="-1">
+  <section class="hero hero-night room-stage" aria-label="Lanskap danau dan logo partikel Digital Power Talent">
+   <div class="hero-sticky">
+    <div class="room-render" aria-hidden="true">
+      <canvas class="room-gl" aria-hidden="true"></canvas>
+      <div class="room-vignette"></div>
+    </div>
+    <div class="hero-glyph" aria-hidden="true">
+      <div class="hero-particle-wrap"><canvas class="hero-particle-logo" aria-hidden="true"></canvas><img class="particle-fallback" src="logo-dpt.webp" alt="" width="440" height="344" fetchpriority="high"></div>
+    </div>
+    <div class="room-welcome">
+      <h1>Selamat datang di<br>Digital Power Talent</h1>
+      <p class="room-welcome-sub">Digital fundraising, marketing, dan IT solutions.</p>
+    </div>
+    <div class="room-copy" aria-hidden="true"><p>Lanskap bertumbuh</p><h2>YANG AMANAH,<br>TERUKUR,<br>DAN HIDUP.</h2></div>
+    <button class="orbit-btn orbit-prev" id="orbitPrev" type="button" aria-label="Putar drone ke kiri">&#8592;</button>
+    <button class="orbit-btn orbit-next" id="orbitNext" type="button" aria-label="Putar drone ke kanan">&#8594;</button>
+    <p class="room-scroll-cue" aria-hidden="true"><span></span>Seret / roda mouse untuk mengitari logo</p>
+   </div>
+  </section>
+  <aside class="panel" id="panel" aria-label="Panel isi" aria-hidden="true">
+    <button class="panel-close" id="panelClose" type="button" aria-label="Tutup panel">&#10005;</button>
+    <div class="panel-body" id="panelBody" tabindex="-1"></div>
+  </aside>
+  <nav class="dock" aria-label="Navigasi utama satu layar">
+    <a href="#/" data-nav="home">Beranda</a>
+    <a href="#/jelajahi" data-nav="jelajahi">Jelajahi</a>
+    <a href="#/tentang" data-nav="tentang">Tentang</a>
+    <a href="#/layanan" data-nav="layanan">Layanan</a>
+    <a href="#/produk-jasa" data-nav="produk">Produk</a>
+    <a href="#/blog" data-nav="blog">Blog</a>
+    <a href="#/faq" data-nav="faq">FAQ</a>
+    <a href="#/kontak" data-nav="kontak">Kontak</a>
+    <a href="https://app.digitalpowertalent.com/job-vacancies" target="_blank" rel="noopener">Karier</a>
+    <a href="#/daftar-minat" data-nav="minat">Minat</a>
+    <a href="#/info" data-nav="info">Info &amp; Legal</a>
+  </nav>
+</main>
 
 <footer class="site-footer">
   <div class="footer-grid">
@@ -146,6 +183,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="app.js?v=20270101dronedanau"></script>
+<script src="app.js?v=20270101satulayar"></script>
 </body>
 </html>
