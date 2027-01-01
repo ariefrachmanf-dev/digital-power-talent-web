@@ -1575,12 +1575,11 @@ body.panel-open .scene-intro-btn{pointer-events:none}
 }
 @media(prefers-reduced-motion:reduce){.scene-intro{transition:none}}
 
-/* ===== empatbab: satu putaran 360 = empat bab tulisan =====
-   Pusat bab 0/90/180/270 derajat, transisi sequential di batas
-   45/135/225. Teks di zona golden berlawanan logo:
-   --part-shift 0 = kiri (tepi kanan 38,2%), 1 = kanan (tepi
-   kiri 61,8%); saat logo melewati tengah teks meluncur sambil
-   memudar (--part-fade) agar tidak pernah menutupi logo. */
+/* ===== enam bab menetap: orbit linear 0-300 derajat =====
+   Pusat bab 0/60/120/180/240/300. Sisi teks tetap selama bab
+   tampil; --part-shift 0=kiri (tepi kanan 38,2%), 1=kanan
+   (tepi kiri 61,8%) dan hanya berganti di jeda bersih antar
+   bab saat teks opacity 0, tanpa fade dip di tengah bab. */
 .scene-intro{
   transform:translate(calc(var(--part-shift,0)*(100vw - 2*clamp(22px,4.6vw,88px) - min(560px,calc(38.2vw - clamp(22px,4.6vw,88px))))),-46%);
   transition:none}
@@ -1698,4 +1697,9 @@ body.entered .scene-parts{animation:sceneIntroIn 1.6s cubic-bezier(.16,1,.3,1) b
    text-shadow sangat halus. Bab lama keluar tuntas sampai
    opacity 0, jeda bersih singkat, baru bab baru timbul;
    tidak ada dua bab terlihat bersamaan di sudut mana pun. */
+.scene-intro,.scene-part,.scene-parts{background:none;box-shadow:none}
+
+/* ===== babmenetap: enam bab kembali, sisi stabil per bab =====
+   Perpindahan sisi hanya saat jeda bersih (opacity 0); tidak
+   ada petakan/scrim/indikator. HP tetap blok bawah ringkas. */
 .scene-intro,.scene-part,.scene-parts{background:none;box-shadow:none}

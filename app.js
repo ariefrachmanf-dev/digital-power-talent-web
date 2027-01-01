@@ -1409,19 +1409,20 @@ function initRoomStage(){
     bankMaxDeg:0.022*180/Math.PI,
     golden:{frontLogoXPct:61.8,backLogoXPct:38.2,frontHeadroomPct:38.2}};
 
-  /* ===== empat bab tulisan dalam satu putaran 360 derajat =====
-     Satu scene dibatasi tepat satu putaran: 4 bab x 90 derajat,
-     pusat bab di 0/90/180/270 derajat, batas bab di
-     45/135/225, orbit linear mentok di kedua ujung.
-     Transisi sequential: bab lama hilang tuntas, jeda bersih,
-     baru bab berikutnya timbul; tidak pernah bertumpuk.
-     Teks selalu di zona golden berlawanan logo: logo kanan
-     (61,8%) teks kiri, logo kiri (38,2%) teks kanan. Saat logo
-     melewati tengah layar teks meluncur ke sisi seberang sambil
-     memudar (dip di |logoX| kecil) sehingga tidak pernah
-     menutupi logo di sudut mana pun. Berhenti orbit = berhenti
-     di part itu; tidak ada autoplay. */
-  const PART_COUNT=4, PART_DEG=360/PART_COUNT;
+  /* ===== enam bab tulisan, orbit linear 0-300 derajat =====
+     6 bab x 60 derajat, pusat bab 0/60/120/180/240/300,
+     batas 30/90/150/210/270, mentok di kedua ujung.
+     Diagnosis bab 3/6 terasa muncul sebentar lalu pindah:
+     versi lama menentukan sisi dari tanda logoX, yang berubah
+     di ~104 dan ~284 derajat — tepat di dalam jendela tampil
+     bab 3 (pusat 120) dan bab 6 (pusat 300) — plus fade dip
+     saat logo dekat tengah. Akibatnya teks berpindah sisi dan
+     meredup di tengah bab. Perbaikan: sisi tiap bab tetap
+     selama bab tampil (kiri,kiri,kanan,kanan,kanan,kiri),
+     perpindahan sisi hanya di batas 90/270 derajat, yaitu
+     tengah jeda bersih saat semua teks opacity 0. Tidak ada
+     fade dip lagi. Transisi sequential tanpa tumpukan. */
+  const PART_COUNT=6, PART_DEG=360/PART_COUNT;
   const partIntro=document.getElementById("sceneIntro");
   const partEls=partIntro?[...partIntro.querySelectorAll(".scene-part")]:[];
   const smooth01=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -1432,17 +1433,17 @@ function initRoomStage(){
     return t*t*t*(t*(t*6-15)+10); };
   let partDominant=-1, partSideRight=false;
   let lastOrbitInputAt=0; // untuk dwell/magnetic settle sesudah input berhenti
-  /* Orbit LINEAR terbatas: pusat part 1 (0 derajat) sampai pusat
-     bab 4 Cara Kerja (270 derajat). Sesudah bab 4 mentok, tidak wrap balik
+  /* Orbit LINEAR terbatas: pusat bab 1 (0 derajat) sampai pusat
+     bab 6 Konsultasi (300 derajat). Sesudah bab 6 mentok, tidak wrap balik
      ke part 1 karena di ujung itu nanti ada scene transisi singkat
      ke dashboard berikutnya. Semua input (roda/seret/panah/
      panah) di-clamp ke rentang ini; mundur menyusuri part
      sebelumnya tetap bebas. */
-  const ORBIT_MIN=0, ORBIT_MAX=(PART_COUNT-1)/PART_COUNT; // 0 .. 3/4 putaran (270 derajat)
+  const ORBIT_MIN=0, ORBIT_MAX=(PART_COUNT-1)/PART_COUNT; // 0 .. 5/6 putaran (300 derajat)
   const clampOrbitTarget=t=>Math.max(ORBIT_MIN,Math.min(ORBIT_MAX,t));
   /* Hook ujung scene untuk transisi dashboard berikutnya (belum
      dibuat sekarang): callback + CustomEvent "dpt:scene-end"
-     dipanggil sekali tiap tiba di ujung bab 4 Cara Kerja, dan dipersenjatai
+     dipanggil sekali tiap tiba di ujung bab 6 Konsultasi, dan dipersenjatai
      ulang sesudah kamera mundur >2 derajat dari ujung. */
   const sceneEndCallbacks=new Set();
   let sceneEndArmed=true, sceneEndReached=false;
@@ -1454,7 +1455,7 @@ function initRoomStage(){
       sceneEndArmed=false; sceneEndReached=true;
       if(partIntro) partIntro.dataset.sceneEnd="true";
       document.body.dataset.sceneEnd="true";
-      const detail={part:PART_COUNT,phase:ORBIT_MAX,deg:270};
+      const detail={part:PART_COUNT,phase:ORBIT_MAX,deg:300};
       sceneEndCallbacks.forEach(fn=>{ try{fn(detail);}catch(_){} });
       window.dispatchEvent(new CustomEvent("dpt:scene-end",{detail}));
     }else if(phase<ORBIT_MAX-2/360){
@@ -1466,12 +1467,12 @@ function initRoomStage(){
   }
   /* Bobot kontainer part = amplop visibilitas sequential:
      penuh hanya selama bab ini satu-satunya yang tampil
-     (-43..+43 derajat dari pusat), nol di luar itu. Bab lama
+     (-28..+28 derajat dari pusat), nol di luar itu. Bab lama
      sudah opacity 0 sebelum bab baru mulai timbul, dengan
      jeda bersih 4 derajat di batas part; tidak ada dua bab
      terlihat bersamaan di sudut mana pun. */
   function partWeight(off){
-    return smoother01(-43.5,-43,off)*(1-smoother01(43,43.5,off));
+    return smoother01(-28.5,-28,off)*(1-smoother01(28,28.5,off));
   }
   function partWeights(deg){
     const w=[];
@@ -1482,34 +1483,34 @@ function initRoomStage(){
     return w;
   }
   /* Reveal per elemen di-scrub sudut kamera, sequential
-     tanpa tumpukan: hold penuh -25..+25 derajat di sekitar
-     pusat bab. Keluar urutan terbalik (CTA duluan) mulai
-     +25 dan tuntas opacity 0 di +43; jeda bersih 4 derajat
-     (43..47 relatif bab lama); bab baru baru timbul per
-     baris mulai -43 dari pusatnya dan penuh di -25. Jadi di
-     batas bab (45 derajat) tidak ada kicker/judul/list dua
+     tanpa tumpukan: hold penuh -18..+18 derajat di sekitar
+     pusat bab (36 dari 60 derajat). Keluar urutan terbalik
+     (CTA duluan) mulai +18 dan tuntas opacity 0 di +28;
+     jeda bersih 4 derajat (28..32 relatif bab lama); bab
+     baru baru timbul per baris mulai -28 dari pusatnya dan
+     penuh di -18. Jadi di batas bab tidak ada kicker/judul/list dua
      bab terlihat bersamaan, dan reverse berjalan persis
      sebaliknya karena semua fungsi murni dari sudut. */
   function revealState(off,i,count){
     const f=count>1?i/(count-1):0;
-    const enter=smoother01(-43+f*8,-33+f*8,off);
-    const exit=1-smoother01(25+(1-f)*8,35+(1-f)*8,off);
+    const enter=smoother01(-28+f*4,-22+f*4,off);
+    const exit=1-smoother01(18+(1-f)*4,24+(1-f)*4,off);
     return {enter,exit,p:Math.min(enter,exit)};
   }
   function revealProgress(off,i,count){ return revealState(off,i,count).p; }
-  /* Dwell magnetik halus: hanya bila input sudah berhenti >750ms,
-     tidak sedang drag, target dekat kamera, dan berhenti dalam
-     18 derajat dari pusat part. Target digeser pelan ke pusat
-     (maks ~5 derajat/detik) agar teks mencapai opacity penuh.
-     Berhenti di batas bab (45 derajat) tidak ditarik; input baru
-     kapan pun membatalkan/menunda settle. Tidak mengunci paksa. */
+  /* Dwell magnetik kuat: input berhenti >450ms, tidak drag,
+     target dekat kamera, dan berhenti dalam 24 derajat dari
+     pusat bab -> target ditarik ke pusat (maks ~10 derajat/
+     detik) agar bab menetap opacity penuh lama. Berhenti
+     tepat di batas bab (30 derajat dari pusat) tidak ditarik;
+     input baru membatalkan/menunda settle. */
   function magneticSettleTarget(tgt,cur,dt,idleMs,dragging){
-    if(dragging||idleMs<750||Math.abs(tgt-cur)>0.035) return tgt;
+    if(dragging||idleMs<450||Math.abs(tgt-cur)>0.05) return tgt;
     const center=Math.round(tgt*PART_COUNT)/PART_COUNT;
     const dist=center-tgt;
-    if(Math.abs(dist)<=0.00035||Math.abs(dist)>18/360) return tgt;
-    let step=dist*(1-Math.exp(-dt*1.1));
-    const cap=0.014*dt; // ~5 derajat/detik
+    if(Math.abs(dist)<=0.00035||Math.abs(dist)>24/360) return tgt;
+    let step=dist*(1-Math.exp(-dt*2.2));
+    const cap=0.0278*dt; // ~10 derajat/detik
     step=Math.max(-cap,Math.min(cap,step));
     const next=tgt+step;
     return Math.abs(center-next)<0.00035?center:next;
@@ -1523,6 +1524,12 @@ function initRoomStage(){
     .map(n=>({n,target:+n.dataset.count,
       prefix:n.dataset.prefix||"",suffix:n.dataset.suffix||"",shown:null})));
   const partWasVisible=partEls.map(()=>false);
+  // Sisi menetap tiap bab: 1 kiri,2 kiri,3 kanan,4 kanan,5 kanan,6 kiri.
+  const PART_SIDES=[0,0,1,1,1,0];
+  function partSideForDeg(deg){
+    const i=Math.max(0,Math.min(PART_COUNT-1,Math.floor((deg+PART_DEG/2)/PART_DEG)));
+    return PART_SIDES[i];
+  }
   function updateParts(phase){
     if(!partIntro||!partEls.length) return;
     const deg=(((phase%1)+1)%1)*360;
@@ -1568,19 +1575,16 @@ function initRoomStage(){
         if("inert" in el) el.inert=i!==dom; });
       partIntro.dataset.part=String(dom+1);
     }
-    // Sisi teks berlawanan logo. Saat logo melewati tengah
-    // (104/284 derajat) teks memudar di tempat, berpindah sisi
-    // saat hampir tak terlihat, lalu muncul lagi di seberang:
-    // zona teks tidak pernah menyeberangi kotak logo, celah
-    // horizontal ke tepi logo selalu positif di semua sudut.
-    const logoX=shotAt(phase).logoX;
-    const shift=logoX<0?1:0; // 0=kiri,1=kanan
+    // Sisi tetap per bab selama bab tampil. Sisi hanya berubah
+    // di batas 90/270 derajat = tengah jeda bersih (semua teks
+    // opacity 0), jadi perpindahan tidak pernah terlihat dan
+    // tidak ada fade dip di tengah bab 3/6 lagi.
+    const shift=partSideForDeg(deg); // 0=kiri,1=kanan
     partIntro.style.setProperty("--part-shift",String(shift));
-    partIntro.style.setProperty("--part-fade",
-      (0.05+0.95*smooth01(0.012,0.075,Math.abs(logoX))).toFixed(3));
-    if(shift>0.62&&!partSideRight){ partSideRight=true;
+    partIntro.style.setProperty("--part-fade","1");
+    if(shift===1&&!partSideRight){ partSideRight=true;
       partIntro.classList.add("is-right"); }
-    else if(shift<0.38&&partSideRight){ partSideRight=false;
+    else if(shift===0&&partSideRight){ partSideRight=false;
       partIntro.classList.remove("is-right"); }
   }
   function goPart(i){
@@ -1591,12 +1595,13 @@ function initRoomStage(){
   }
   window.__dptParts={count:PART_COUNT,partDeg:PART_DEG,weights:partWeights,
     weight:partWeight,revealProgress,magneticSettleTarget,
-    settle:{idleMs:750,radiusDeg:18,maxDegPerSec:0.014*360},
-    textTiming:{enterDeg:[-43,-25],holdDeg:[-25,25],exitDeg:[25,43],
-      cleanGapDeg:4,sequential:true,overlap:false,
-      pattern:"exit-complete, clean gap, enter per line; scrubbed, exact-reverse"},
-    ranges:[[0,45],[45,135],[135,225],[225,270]],
-    bounds:{min:ORBIT_MIN,max:ORBIT_MAX,minDeg:0,maxDeg:270,linear:true,wrap:false},
+    settle:{idleMs:450,radiusDeg:24,maxDegPerSec:0.0278*360},
+    textTiming:{enterDeg:[-28,-18],holdDeg:[-18,18],exitDeg:[18,28],
+      cleanGapDeg:4,sequential:true,overlap:false,sideSwitchDeg:[90,270],
+      pattern:"fixed side per chapter; switch only in clean gap at opacity 0"},
+    sides:PART_SIDES,sideForDeg:partSideForDeg,
+    ranges:[[0,30],[30,90],[90,150],[150,210],[210,270],[270,300]],
+    bounds:{min:ORBIT_MIN,max:ORBIT_MAX,minDeg:0,maxDeg:300,linear:true,wrap:false},
     clampOrbitTarget,onSceneEnd,
     get sceneEndReached(){return sceneEndReached;},
     goPart,update:updateParts};
@@ -1978,7 +1983,7 @@ function initRoomStage(){
     target+=d;
     if(Number.isFinite(leadMax))
       target=Math.max(current-leadMax,Math.min(current+leadMax,target));
-    target=clampOrbitTarget(target); // mentok di bab 1 / bab 4 Cara Kerja
+    target=clampOrbitTarget(target); // mentok di bab 1 / bab 6 Konsultasi
     requestTick();
   };
   // Normalisasi deltaMode: pixel apa adanya (mouse notch ~100,
@@ -1991,8 +1996,8 @@ function initRoomStage(){
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
-    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.042*360,
-    dragMaxDegPerSec:0.075*360,keyboardDegPerPress:15};
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.035*360,
+    dragMaxDegPerSec:0.065*360,keyboardDegPerPress:12};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
@@ -2024,8 +2029,8 @@ function initRoomStage(){
   stage.addEventListener("pointercancel",endDrag);
   addEventListener("keydown",e=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-    if(e.key==="ArrowLeft") orbitBy(-1/24);
-    if(e.key==="ArrowRight") orbitBy(1/24);
+    if(e.key==="ArrowLeft") orbitBy(-1/30);
+    if(e.key==="ArrowRight") orbitBy(1/30);
   });
   function tick(now){
     raf=null;
@@ -2049,8 +2054,9 @@ function initRoomStage(){
     // jadi start, berhenti, dan balik arah terasa seperti operator
     // kamera profesional: ease-in-out halus, tanpa lompatan
     // kecepatan/akselerasi, berhenti menahan sudut tanpa autoplay.
-    // Take sinematik per part: roda/panah maks 15,1 derajat/detik
-    // (satu bab 90 derajat ~6 detik saat cruise), drag 27 derajat/detik; akselerasi dan jerk jauh lebih
+    // Take sinematik per bab: roda/panah maks 12,6 derajat/detik
+    // (satu bab 60 derajat ~4,8 detik saat cruise, hold penuh
+    // 36 derajat ~2,9 detik), drag 23,4 derajat/detik; akselerasi dan jerk jauh lebih
     // lembut, settle lebih panjang tetapi tetap mengejar target
     // dan berhenti menahan sudut tanpa luncuran mengganggu.
     // Dwell magnetik: sesudah input berhenti dekat pusat part,
@@ -2058,7 +2064,7 @@ function initRoomStage(){
     target=magneticSettleTarget(target,current,dt,
       now-lastOrbitInputAt,dragX!==null);
     const err=target-current;
-    const maxVel=dragX!==null?0.075:0.042; // drag 27, roda/panah 15,1 derajat/detik
+    const maxVel=dragX!==null?0.065:0.035; // drag 23,4, roda/panah 12,6 derajat/detik
     const wantVel=Math.max(-maxVel,Math.min(maxVel,err*2.0));
     const maxAcc=dragX!==null?0.15:0.085;
     const wantAcc=Math.max(-maxAcc,Math.min(maxAcc,(wantVel-orbitVel)*4.0));
