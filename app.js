@@ -1488,7 +1488,7 @@ function initRoomStage(){
      (CTA duluan) mulai +18 dan tuntas opacity 0 di +28;
      jeda bersih 4 derajat (28..32 relatif bab lama); bab
      baru baru timbul per baris mulai -28 dari pusatnya dan
-     penuh di -18. Jadi di batas bab tidak ada kicker/judul/list dua
+     penuh di -18. Jadi di batas bab tidak ada judul/list dua
      bab terlihat bersamaan, dan reverse berjalan persis
      sebaliknya karena semua fungsi murni dari sudut. */
   function revealState(off,i,count){
@@ -1515,10 +1515,10 @@ function initRoomStage(){
     const next=tgt+step;
     return Math.abs(center-next)<0.00035?center:next;
   }
-  // Elemen reveal tiap part di-cache sekali: kicker, baris judul,
+  // Elemen reveal tiap part di-cache sekali: baris judul,
   // lead/stats, tiap item list, CTA. Count-up di-cache terpisah.
   const partReveal=partEls.map(el=>[...el.querySelectorAll(
-    ".scene-intro-kicker,.scene-line-inner,.scene-intro-lead,"+
+    ".scene-line-inner,.scene-intro-lead,"+
     ".scene-intro-stats,.scene-intro-services li,.scene-intro-cta")]);
   const partCounts=partEls.map(el=>[...el.querySelectorAll("[data-count]")]
     .map(n=>({n,target:+n.dataset.count,
