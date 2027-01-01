@@ -1485,7 +1485,7 @@ function initRoomStage(){
   /* Reveal per elemen di-scrub sudut kamera, sequential
      tanpa tumpukan: hold penuh -18..+18 derajat di sekitar
      pusat bab (36 dari 60 derajat). Keluar urutan terbalik
-     (CTA duluan) mulai +18 dan tuntas opacity 0 di +28;
+     (elemen terakhir duluan) mulai +18 dan tuntas opacity 0 di +28;
      jeda bersih 4 derajat (28..32 relatif bab lama); bab
      baru baru timbul per baris mulai -28 dari pusatnya dan
      penuh di -18. Jadi di batas bab tidak ada judul/list dua
@@ -1516,10 +1516,10 @@ function initRoomStage(){
     return Math.abs(center-next)<0.00035?center:next;
   }
   // Elemen reveal tiap part di-cache sekali: baris judul,
-  // lead/stats, tiap item list, CTA. Count-up di-cache terpisah.
+  // lead/stats, tiap item list. Count-up di-cache terpisah.
   const partReveal=partEls.map(el=>[...el.querySelectorAll(
     ".scene-line-inner,.scene-intro-lead,"+
-    ".scene-intro-stats,.scene-intro-services li,.scene-intro-cta")]);
+    ".scene-intro-stats,.scene-intro-services li")]);
   const partCounts=partEls.map(el=>[...el.querySelectorAll("[data-count]")]
     .map(n=>({n,target:+n.dataset.count,
       prefix:n.dataset.prefix||"",suffix:n.dataset.suffix||"",shown:null})));
@@ -1535,7 +1535,7 @@ function initRoomStage(){
     const deg=(((phase%1)+1)%1)*360;
     updateSceneEnd(phase);
     const w=partWeights(deg);
-    // Dominan = pusat part terdekat, untuk bab aktif/CTA.
+    // Dominan = pusat part terdekat, untuk bab aktif.
     const dom=Math.max(0,Math.min(PART_COUNT-1,Math.round(deg/PART_DEG)));
     partEls.forEach((el,i)=>{
       let off=deg-i*PART_DEG; off=((off+540)%360)-180;
