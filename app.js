@@ -662,11 +662,10 @@ document.addEventListener("keydown", e=>{
 
 /* ============ glyph partikel logo tD fallback 2D ============
    Logo diam di titiknya; debu berloncatan mandiri di sekitar home
-   position-nya. Sapuan pointer yang melewati/dekat logo mengacak
-   butiran bergeser lokal halus mengikuti arah sapuan (gaya jenuh,
-   displacement dibatasi kecil), lalu spring memulangkan mereka
-   mengalir pelan membentuk tD lagi. Massa selalu utuh terbaca.
-   Di luar logo tidak ada efek kursor. */
+   position-nya. Interaksi acak se-intense Primovia: butiran
+   mengikuti kursor, adukan melingkar membentuk massa padat
+   berputar, tarikan bebas mengikuti bentuk gerakan, lalu
+   mengalir pulang membentuk tD. Di luar logo tidak ada efek. */
 let heroParticleCleanup = null;
 let roomProgressValue = 0;
 function initHeroParticles(){
@@ -677,8 +676,10 @@ function initHeroParticles(){
   const ctx = canvas.getContext("2d");
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let W=0, H=0, logoGeom=null, lastDraw=0;
-  const impulses=[]; let lastPtr=null, lastImpulseAt=0;
-  const SPRING_K=16, SPRING_C=6.2; // pulang mengalir pelan ~1,6-2 detik
+  let lastPtr=null;
+  const SPRING_K=11, SPRING_C=3.4; // mengalir pulang, underdamped
+  const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
+              intensity:0,active:false};
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -765,33 +766,69 @@ function initHeroParticles(){
     logoGeom={ox,oy,rx:scale*0.42,ry:scale*0.429};
     const dtDraw=lastDraw?Math.min(.05,Math.max(.001,(now-lastDraw)/1000)):1/60;
     lastDraw=now;
-    // Impuls sapuan: dorong butiran dekat jalur pointer mengikuti
-    // arah+kecepatan sapuan, menyebar radial, berpusar lembut.
-    while(impulses.length){
-      const im=impulses.shift(), speed=Math.hypot(im.vx,im.vy);
-      if(speed<140) continue;
-      // gaya jenuh (tanh): sapuan secepat apa pun tidak meledak
-      const strength=Math.tanh((speed-140)/900);
-      const radius=Math.max(56,logoGeom.rx*1.15);
-      const ux=im.vx/speed, uy=im.vy/speed;
-      const segX=im.x1-im.x0, segY=im.y1-im.y0;
-      const segLen2=segX*segX+segY*segY||1;
-      for(const q of points){
-        const px=logoX(q.hx)+q.dx, py=logoY(q.hy)+q.dy;
-        const tt=Math.max(0,Math.min(1,((px-im.x0)*segX+(py-im.y0)*segY)/segLen2));
-        const cx=im.x0+segX*tt, cy=im.y0+segY*tt;
-        const rx=px-cx, ry=py-cy, d=Math.hypot(rx,ry);
-        const fall=Math.exp(-3.2*(d/radius)*(d/radius));
-        if(fall<0.01) continue;
-        const inv=1/Math.max(1,d);
-        let tx=-ry*inv, ty=rx*inv;
-        if(tx*ux+ty*uy<0){ tx=-tx; ty=-ty; }
-        const vary=(0.85+0.25*((q.p2/6.283)%1))*(0.45+0.55*q.free);
-        const mag=scale*(0.059+0.168*strength)*fall*vary;
-        q.vx+=(ux*0.85+rx*inv*0.18+tx*0.12)*mag;
-        q.vy+=(uy*0.85+ry*inv*0.18+ty*0.12)*mag;
-        const vm=Math.hypot(q.vx,q.vy), vmax=scale*0.32;
-        if(vm>vmax){ q.vx*=vmax/vm; q.vy*=vmax/vm; }
+    // Medan aduk kontinu se-intense Primovia (ruang piksel):
+    // follow kecepatan kursor + pull ke kursor + vortex adukan
+    // mengelilingi kursor dan pusat logo (bola padat berputar).
+    stir.intensity=0;
+    if(stir.active&&!reduced){
+      if(now-stir.lastMove>90){
+        const decay=Math.exp(-dtDraw*7);
+        stir.vx*=decay; stir.vy*=decay; stir.angVel*=decay;
+        if(Math.hypot(stir.vx,stir.vy)<25&&Math.abs(stir.angVel)<0.25)
+          stir.active=false;
+      }
+      if(stir.active){
+        const speed=Math.hypot(stir.vx,stir.vy);
+        const speedNorm=Math.tanh(Math.max(0,speed-60)/650);
+        const stirNorm=Math.tanh(Math.abs(stir.angVel)/5);
+        const dragK=stir.dragging?0.6:1;
+        const intensity=Math.max(speedNorm,stirNorm)*dragK;
+        if(intensity>=0.02){
+          stir.intensity=intensity;
+          const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
+          const sgn=stir.angVel>=0?1:-1;
+          const followK=4.2*speedNorm*dragK;
+          const pullK=2.0*wpx*(0.35+0.65*speedNorm)*dragK;
+          const vortexK=3.2*wpx*stirNorm*dragK;
+          const cVortexK=2.2*wpx*stirNorm*dragK;
+          const cPullK=1.6*wpx*stirNorm*dragK;
+          for(const q of points){
+            const vary=0.55+0.45*q.free;
+            let ax=0, ay=0;
+            const px=logoX(q.hx)+q.dx, py=logoY(q.hy)+q.dy;
+            const rx=px-stir.x, ry=py-stir.y, d2=rx*rx+ry*ry;
+            if(d2<R2){
+              const f0=1-d2/R2, fall=f0*f0;
+              const d=Math.sqrt(d2)||1e-6, inv=1/d;
+              const fk=followK*fall*vary;
+              ax+=(stir.vx*0.92-q.vx)*fk;
+              ay+=(stir.vy*0.92-q.vy)*fk;
+              const pull=pullK*fall*vary*(d/(d+0.18*wpx))*inv;
+              ax-=rx*pull; ay-=ry*pull;
+              // tangensial layar (y ke bawah): searah jarum jam +
+              const vk=vortexK*fall*vary*sgn*inv;
+              ax+=-ry*vk; ay+=rx*vk;
+            }
+            if(stirNorm>0.02){
+              const cx=px-ox, cy=py-oy;
+              const dc=Math.hypot(cx,cy)||1e-6;
+              if(dc<Rc){
+                const f0=1-(dc/Rc)*(dc/Rc), fallc=f0*f0, invc=1/dc;
+                const vk=cVortexK*fallc*vary*sgn*invc;
+                ax+=-cy*vk; ay+=cx*vk;
+                const inw=cPullK*fallc*vary*(dc/(dc+0.15*wpx))*invc;
+                ax-=cx*inw; ay-=cy*inw;
+              }
+            }
+            if(ax||ay){
+              const am=Math.hypot(ax,ay), amax=14*wpx;
+              if(am>amax){ ax*=amax/am; ay*=amax/am; }
+              q.vx+=ax*dtDraw; q.vy+=ay*dtDraw;
+              const vm=Math.hypot(q.vx,q.vy), vmax=2.6*wpx;
+              if(vm>vmax){ q.vx*=vmax/vm; q.vy*=vmax/vm; }
+            }
+          }
+        }
       }
     }
     // Gerak organik per titik: drift melengkung multi-frekuensi
@@ -848,10 +885,11 @@ function initHeroParticles(){
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       if(p.dx||p.dy||p.vx||p.vy){
-        p.vx+=(-SPRING_K*p.dx-SPRING_C*p.vx)*dtDraw;
-        p.vy+=(-SPRING_K*p.dy-SPRING_C*p.vy)*dtDraw;
+        const springK=SPRING_K*(1-0.55*stir.intensity);
+        p.vx+=(-springK*p.dx-SPRING_C*p.vx)*dtDraw;
+        p.vy+=(-springK*p.dy-SPRING_C*p.vy)*dtDraw;
         p.dx+=p.vx*dtDraw; p.dy+=p.vy*dtDraw;
-        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.118;
+        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.84*0.62;
         if(dm>dmax){ p.dx*=dmax/dm; p.dy*=dmax/dm; }
         if(Math.abs(p.dx)<0.05&&Math.abs(p.dy)<0.05&&
            Math.abs(p.vx)<2&&Math.abs(p.vy)<2){ p.dx=p.dy=p.vx=p.vy=0; }
@@ -876,23 +914,32 @@ function initHeroParticles(){
   const onPointerMove=e=>{
     if(reduced||destroyed||!points.length) return;
     if(e.target.closest&&e.target.closest("button,a,.main-nav,.panel,.chat-panel")){
-      lastPtr=null; return; }
+      lastPtr=null; stir.active=false; return; }
     const rect=canvas.getBoundingClientRect();
     const x=e.clientX-rect.left, y=e.clientY-rect.top, now=performance.now();
-    if(lastPtr&&lastPtr.id===e.pointerId&&logoGeom){
-      const dt=(now-lastPtr.t)/1000;
-      if(dt>0.004&&dt<0.12){
-        const mx=(x+lastPtr.x)/2, my=(y+lastPtr.y)/2;
-        const nd=((mx-logoGeom.ox)/(logoGeom.rx*1.5))**2+
-                 ((my-logoGeom.oy)/(logoGeom.ry*1.5))**2;
-        if(nd<=1&&now-lastImpulseAt>60){
-          lastImpulseAt=now;
-          impulses.push({x0:lastPtr.x,y0:lastPtr.y,x1:x,y1:y,
-            vx:(x-lastPtr.x)/dt,vy:(y-lastPtr.y)/dt});
-          if(impulses.length>2) impulses.shift();
+    if(logoGeom){
+      const mx=x-logoGeom.ox, my=y-logoGeom.oy;
+      const nd=(mx/(logoGeom.rx*1.9))**2+(my/(logoGeom.ry*1.9))**2;
+      if(nd>1){ lastPtr=null; stir.active=false; return; }
+      if(lastPtr&&lastPtr.id===e.pointerId){
+        const dt=(now-lastPtr.t)/1000;
+        if(dt>0.004&&dt<0.12){
+          stir.vx+=((x-lastPtr.x)/dt-stir.vx)*0.45;
+          stir.vy+=((y-lastPtr.y)/dt-stir.vy)*0.45;
+          const a0=Math.atan2(lastPtr.y-logoGeom.oy,lastPtr.x-logoGeom.ox);
+          const a1=Math.atan2(my,mx);
+          let da=a1-a0;
+          if(da>Math.PI)da-=Math.PI*2; else if(da<-Math.PI)da+=Math.PI*2;
+          if(Math.hypot(mx,my)>logoGeom.rx*0.25){
+            const av=Math.max(-14,Math.min(14,da/dt));
+            stir.angVel+=(av-stir.angVel)*0.35;
+          }
+          stir.lastMove=now; stir.active=true;
+          stir.dragging=!!e.buttons;
           startFrame();
         }
       }
+      stir.x=x; stir.y=y;
     }
     lastPtr={id:e.pointerId,x,y,t:now};
   };
@@ -1641,83 +1688,158 @@ function initRoomStage(){
 
   let pt = null;          // partikel logo 3D
   const camPos = [0,0.45,3.45];
-  /* Interaksi acak logo (logika referensi glyph Emotion, versi
-     original DPT): sapuan pointer hanya mendeformasi lokal halus,
-     massa glyph tetap utuh, gaya jenuh pada kecepatan tinggi,
-     displacement dibatasi kecil, butiran mengalir pulang pelan
-     empuk bean bag. Hanya partikel logo yang bereaksi: logo tidak
-     tilt, lanskap tidak parallax, elemen lain tidak ikut kursor. */
+  /* Interaksi acak logo se-intense Primovia (versi original DPT):
+     butiran mengikuti kursor saat diacak, adukan melingkar
+     membentuk massa padat berputar, tarikan bebas mengikuti
+     bentuk gerakan kursor, lalu mengalir pulang membentuk tD.
+     Medan gaya kontinu selama pointer bergerak dekat logo:
+     - follow: kecepatan butiran ditarik menyamai kecepatan
+       kursor di sekitar jalur (massa ikut terseret);
+     - pull: tarikan lembut ke titik kursor (inti lunak, tidak
+       kolaps jadi satu titik) mengikuti bentuk gerakan;
+     - vortex: adukan melingkar terdeteksi dari kecepatan sudut
+       pointer mengelilingi pusat logo -> pusaran mengelilingi
+       kursor + pusaran dan tarikan ke pusat logo, massa jadi
+       bola padat berputar;
+     - spring pulang diperlemah selama diacak agar tarikan jauh
+       terasa, displacement dibatasi 62% lebar logo agar tidak
+       meledak, lalu mengalir pulang ~1,5-2 detik.
+     Hover = intense penuh; drag (orbit jalan bersamaan) = 0,6x
+     agar orbit tetap terbaca. Hanya partikel logo yang bereaksi:
+     logo tidak tilt, lanskap tidak parallax, elemen lain diam.
+     Warna hijau/merah persis sama, oklusi kedalaman tetap. */
   let camRight=[1,0,0], camUp=[0,1,0], camFwd=[0,0,-1], camMvp=null;
   let logoScreen=null; // {x,y,rx,ry} piksel viewport, dari draw()
-  const pointerImpulses=[]; let lastPointer=null, lastImpulseAt=0;
-  const SPRING_K=16, SPRING_C=6.2; // lembut, sedikit underdamped
+  const SPRING_K=11, SPRING_C=3.4; // mengalir pulang, underdamped
+  const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
+              intensity:0,active:false};
+  let lastPointer=null;
   function queuePointerImpulse(e){
-    if(reduced||!pt||!logoScreen) { lastPointer=null; return; }
+    if(reduced||!pt||!logoScreen) { lastPointer=null; stir.active=false; return; }
     if(e.target.closest&&e.target.closest("button,a,.main-nav,.panel,.chat-panel")){
-      lastPointer=null; return; }
+      lastPointer=null; stir.active=false; return; }
     const x=e.clientX, y=e.clientY, now=performance.now();
+    const mx=x-logoScreen.x, my=y-logoScreen.y;
+    const nd=(mx/(logoScreen.rx*1.9))**2+(my/(logoScreen.ry*1.9))**2;
+    if(nd>1){ lastPointer=null; stir.active=false; return; }
     if(lastPointer&&lastPointer.id===e.pointerId){
       const dt=(now-lastPointer.t)/1000;
       if(dt>0.004&&dt<0.12){
-        const mx=(x+lastPointer.x)/2, my=(y+lastPointer.y)/2;
-        const nd=((mx-logoScreen.x)/(logoScreen.rx*1.5))**2+
-                 ((my-logoScreen.y)/(logoScreen.ry*1.5))**2;
-        if(nd<=1&&now-lastImpulseAt>60){
-          lastImpulseAt=now;
-          pointerImpulses.push({x0:lastPointer.x,y0:lastPointer.y,x1:x,y1:y,
-            vx:(x-lastPointer.x)/dt,vy:(y-lastPointer.y)/dt});
-          if(pointerImpulses.length>2) pointerImpulses.shift();
-          requestTick();
+        // kecepatan kursor dihaluskan (EMA) agar medan stabil
+        stir.vx+=((x-lastPointer.x)/dt-stir.vx)*0.45;
+        stir.vy+=((y-lastPointer.y)/dt-stir.vy)*0.45;
+        // kecepatan sudut mengelilingi pusat logo = deteksi adukan
+        const a0=Math.atan2(lastPointer.y-logoScreen.y,
+                            lastPointer.x-logoScreen.x);
+        const a1=Math.atan2(my,mx);
+        let da=a1-a0;
+        if(da>Math.PI)da-=Math.PI*2; else if(da<-Math.PI)da+=Math.PI*2;
+        const rNow=Math.hypot(mx,my);
+        if(rNow>logoScreen.rx*0.25){
+          const av=Math.max(-14,Math.min(14,da/dt));
+          stir.angVel+=(av-stir.angVel)*0.35;
         }
+        stir.lastMove=now; stir.active=true;
+        stir.dragging=!!e.buttons; // drag orbit: stir 0,6x
+        requestTick();
       }
     }
+    stir.x=x; stir.y=y;
     lastPointer={id:e.pointerId,x,y,t:now};
   }
-  function applyPointerImpulses(){
-    if(!pt||!camMvp||!logoScreen) { pointerImpulses.length=0; return; }
-    const m=camMvp;
-    while(pointerImpulses.length){
-      const im=pointerImpulses.shift(), speed=Math.hypot(im.vx,im.vy);
-      if(speed<140) continue;
-      // gaya jenuh (tanh): sapuan secepat apa pun tidak meledak
-      const strength=Math.tanh((speed-140)/900);
-      const radius=Math.max(56,logoScreen.rx*1.15);
-      const ux=im.vx/speed, uy=im.vy/speed;
-      const segX=im.x1-im.x0, segY=im.y1-im.y0;
-      const segLen2=segX*segX+segY*segY||1;
-      const pos=pt.pos, vel=pt.vel, org=pt.org;
-      for(let i=0;i<pt.n;i++){
-        const j=i*3, X=pos[j], Y=pos[j+1], Z=pos[j+2];
-        const cw=m[3]*X+m[7]*Y+m[11]*Z+m[15];
-        if(cw<=0.1) continue;
-        const sx=((m[0]*X+m[4]*Y+m[8]*Z+m[12])/cw*0.5+0.5)*innerWidth;
-        const sy=(0.5-(m[1]*X+m[5]*Y+m[9]*Z+m[13])/cw*0.5)*innerHeight;
-        if(sx<im.x0-radius&&sx<im.x1-radius||sx>im.x0+radius&&sx>im.x1+radius||
-           sy<im.y0-radius&&sy<im.y1-radius||sy>im.y0+radius&&sy>im.y1+radius) continue;
-        const tt=Math.max(0,Math.min(1,((sx-im.x0)*segX+(sy-im.y0)*segY)/segLen2));
-        const rx=sx-(im.x0+segX*tt), ry=sy-(im.y0+segY*tt);
-        const d=Math.hypot(rx,ry);
-        const fall=Math.exp(-3.2*(d/radius)*(d/radius));
-        if(fall<0.01) continue;
-        const inv=1/Math.max(1,d);
-        let tx=-ry*inv, ty=rx*inv;
-        if(tx*ux+ty*uy<0){ tx=-tx; ty=-ty; }
-        const dirX=ux*0.85+rx*inv*0.18+tx*0.12;
-        const dirY=uy*0.85+ry*inv*0.18+ty*0.12;
-        const vary=(0.85+0.25*((org[i*8+1]/6.283)%1))*
-                   (0.45+0.55*org[i*8+7]);
-        const mag=LOGO.w*(0.07+0.20*strength)*fall*vary;
-        // arah layar -> dunia lewat basis kamera; tendangan
-        // kedalaman sangat kecil agar deformasi terasa 3D halus
-        const depthKick=0.06*Math.sin(org[i*8+1]*2.3);
-        vel[j]  +=(camRight[0]*dirX-camUp[0]*dirY-camFwd[0]*depthKick)*mag;
-        vel[j+1]+=(camRight[1]*dirX-camUp[1]*dirY-camFwd[1]*depthKick)*mag;
-        vel[j+2]+=(camRight[2]*dirX-camUp[2]*dirY-camFwd[2]*depthKick)*mag;
-        const vm=Math.hypot(vel[j],vel[j+1],vel[j+2]), vmax=LOGO.w*0.38;
-        if(vm>vmax){ const k=vmax/vm; vel[j]*=k; vel[j+1]*=k; vel[j+2]*=k; }
+  /* Medan gaya aduk kontinu, dihitung di ruang dunia (tanpa
+     proyeksi per butiran): titik kursor dipetakan ke bidang logo
+     lewat basis kamera, jadi loop 27 ribu butiran tetap ringan
+     dan hanya jalan selama pointer aktif dekat logo. */
+  function applyStirField(dt,now){
+    stir.intensity=0;
+    if(!pt||!logoScreen||!stir.active) return;
+    if(now-stir.lastMove>90){ // kursor berhenti: medan meluruh
+      const decay=Math.exp(-dt*7);
+      stir.vx*=decay; stir.vy*=decay; stir.angVel*=decay;
+      if(Math.hypot(stir.vx,stir.vy)<25&&Math.abs(stir.angVel)<0.25){
+        stir.active=false; return; }
+    }
+    const speed=Math.hypot(stir.vx,stir.vy);
+    const speedNorm=Math.tanh(Math.max(0,speed-60)/650);
+    const stirNorm=Math.tanh(Math.abs(stir.angVel)/5);
+    const dragK=stir.dragging?0.6:1;
+    const intensity=Math.max(speedNorm,stirNorm)*dragK;
+    if(intensity<0.02) return;
+    stir.intensity=intensity;
+    const w=LOGO.w, pxPerWorld=Math.max(1,logoScreen.rx/(w/2));
+    const offX=(stir.x-logoScreen.x)/pxPerWorld;
+    const offY=-(stir.y-logoScreen.y)/pxPerWorld;
+    const px=LOGO.x+camRight[0]*offX+camUp[0]*offY;
+    const py=LOGO.y+camRight[1]*offX+camUp[1]*offY;
+    const pz=LOGO.z+camRight[2]*offX+camUp[2]*offY;
+    const pvx=(camRight[0]*stir.vx-camUp[0]*stir.vy)/pxPerWorld;
+    const pvy=(camRight[1]*stir.vx-camUp[1]*stir.vy)/pxPerWorld;
+    const pvz=(camRight[2]*stir.vx-camUp[2]*stir.vy)/pxPerWorld;
+    const R=0.95*w, R2=R*R, Rc=1.1*w;
+    const sgn=stir.angVel>=0?1:-1;
+    const pos=pt.pos, vel=pt.vel, org=pt.org;
+    const followK=4.2*speedNorm*dragK;
+    const pullK=2.0*w*(0.35+0.65*speedNorm)*dragK;
+    const vortexK=3.2*w*stirNorm*dragK;
+    const centerVortexK=2.2*w*stirNorm*dragK;
+    const centerPullK=1.6*w*stirNorm*dragK;
+    const accelMax=14*w, velMax=2.6*w;
+    for(let i=0;i<pt.n;i++){
+      const j=i*3;
+      const vary=0.55+0.45*org[i*8+7]; // inti ikut, tepi paling bebas
+      let ax=0, ay=0, az=0;
+      const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
+      const d2=rx*rx+ry*ry+rz*rz;
+      if(d2<R2){
+        const fall0=1-d2/R2, fall=fall0*fall0;
+        const d=Math.sqrt(d2)||1e-6, inv=1/d;
+        // follow: massa terseret menyamai kecepatan kursor
+        const fk=followK*fall*vary;
+        ax+=(pvx*0.92-vel[j])*fk;
+        ay+=(pvy*0.92-vel[j+1])*fk;
+        az+=(pvz*0.92-vel[j+2])*fk;
+        // pull: tarikan ke kursor, inti lunak anti-kolaps
+        const pull=pullK*fall*vary*(d/(d+0.18*w))*inv;
+        ax-=rx*pull; ay-=ry*pull; az-=rz*pull;
+        // vortex mengelilingi kursor: tangensial = fwd x r
+        const vk=vortexK*fall*vary*sgn*inv;
+        ax+=(camFwd[1]*rz-camFwd[2]*ry)*vk;
+        ay+=(camFwd[2]*rx-camFwd[0]*rz)*vk;
+        az+=(camFwd[0]*ry-camFwd[1]*rx)*vk;
+        // goyangan kedalaman kecil agar sebaran terasa 3D empuk
+        const dk=0.5*w*intensity*fall*Math.sin(org[i*8+1]*2.3);
+        ax+=camFwd[0]*dk; ay+=camFwd[1]*dk; az+=camFwd[2]*dk;
+      }
+      if(stirNorm>0.02){
+        // adukan: pusaran + tarikan ke pusat logo = bola berputar
+        const cx=pos[j]-LOGO.x, cy=pos[j+1]-LOGO.y, cz=pos[j+2]-LOGO.z;
+        const dc=Math.hypot(cx,cy,cz)||1e-6;
+        if(dc<Rc){
+          const f0=1-(dc/Rc)*(dc/Rc), fallc=f0*f0, invc=1/dc;
+          const vk=centerVortexK*fallc*vary*sgn*invc;
+          ax+=(camFwd[1]*cz-camFwd[2]*cy)*vk;
+          ay+=(camFwd[2]*cx-camFwd[0]*cz)*vk;
+          az+=(camFwd[0]*cy-camFwd[1]*cx)*vk;
+          const inw=centerPullK*fallc*vary*(dc/(dc+0.15*w))*invc;
+          ax-=cx*inw; ay-=cy*inw; az-=cz*inw;
+        }
+      }
+      if(ax||ay||az){
+        const am=Math.hypot(ax,ay,az);
+        if(am>accelMax){ const k=accelMax/am; ax*=k; ay*=k; az*=k; }
+        vel[j]+=ax*dt; vel[j+1]+=ay*dt; vel[j+2]+=az*dt;
+        const vm=Math.hypot(vel[j],vel[j+1],vel[j+2]);
+        if(vm>velMax){ const k=velMax/vm;
+          vel[j]*=k; vel[j+1]*=k; vel[j+2]*=k; }
       }
     }
   }
+  window.__dptStir={get intensity(){return stir.intensity;},
+    get active(){return stir.active;},
+    params:{followK:4.2,pullK:2.0,vortexK:3.2,centerVortexK:2.2,
+      centerPullK:1.6,radiusW:0.95,dispCapW:0.62,velCapW:2.6,
+      springK:SPRING_K,springC:SPRING_C,dragFactor:0.6}};
 
   /* ===== Pola take kamera profesional (shot design objek spesial) =====
      Orbit bukan lingkaran robotik beradius tetap, tapi satu take
@@ -2110,7 +2232,7 @@ function initRoomStage(){
      Orbit hanya dari drag, roda mouse, panah keyboard. */
   function stepParticles(now,dt=1/60){
     if(!pt || reduced) return;
-    applyPointerImpulses();
+    applyStirField(dt,now);
     const tS=now/1000;
     /* Massa granular empuk seperti butiran bean bag (styrofoam):
        bola-bola kecil berdesakan saling bergeser/berguling halus,
@@ -2174,17 +2296,19 @@ function initRoomStage(){
       pos[j]  =LOGO.x+swayX+lx;
       pos[j+1]=LOGO.y+floatY+ly;
       pos[j+2]=LOGO.z+lz;
-      // spring pulang per butiran sesudah deformasi sapuan pointer:
-      // mengalir pelan empuk, displacement dibatasi 14% lebar logo
-      // agar bentuk tD selalu terbaca
+      // spring pulang per butiran sesudah diacak: mengalir pulang
+      // empuk membentuk tD; selama diacak spring diperlemah agar
+      // tarikan/adukan jauh terasa, displacement dibatasi 62%
+      // lebar logo agar massa tidak meledak hilang
       const disp=pt.disp, vel=pt.vel;
       if(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2]){
+        const springK=SPRING_K*(1-0.55*stir.intensity);
         for(let a=0;a<3;a++){
-          vel[j+a]+=(-SPRING_K*disp[j+a]-SPRING_C*vel[j+a])*dt;
+          vel[j+a]+=(-springK*disp[j+a]-SPRING_C*vel[j+a])*dt;
           disp[j+a]+=vel[j+a]*dt;
         }
         const dm=Math.hypot(disp[j],disp[j+1],disp[j+2]),
-              dmax=LOGO.w*0.14;
+              dmax=LOGO.w*0.62;
         if(dm>dmax){ const k=dmax/dm;
           disp[j]*=k; disp[j+1]*=k; disp[j+2]*=k; }
         pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
@@ -2429,7 +2553,7 @@ function initRoomStage(){
   };
   stage.addEventListener("pointerup",endDrag);
   stage.addEventListener("pointercancel",endDrag);
-  stage.addEventListener("pointerleave",()=>{ lastPointer=null; });
+  stage.addEventListener("pointerleave",()=>{ lastPointer=null; stir.active=false; });
   addEventListener("keydown",e=>{
     if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if(e.key==="ArrowLeft") orbitBy(-1/30);
