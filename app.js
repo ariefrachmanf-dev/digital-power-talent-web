@@ -1868,7 +1868,8 @@ function initRoomStage(){
     location.hash="#/";
     requestTick();
   }
-  window.__dptFlyBack=flyBackHome;        // putaran/detik, putaran/detik^2
+  window.__dptFlyBack=flyBackHome;
+  window.__dptFlyState=()=>({flyT,flyActive,flyReverse,current,target});        // putaran/detik, putaran/detik^2
   let bank = 0;                          // roll horizon aktual (rad)
   const shotScratch={radius:0,height:0,fov:0,logoX:0,logoY:0.246};
   function shotAt(phase,out){
