@@ -2262,3 +2262,21 @@ html[data-theme="dark"] .msg.user{color:#fff}
 #loaderFill{background:#fff!important;box-shadow:none!important;border-radius:0!important}
 #loader .loader-spread{font-size:10px!important;letter-spacing:.3em!important;color:rgba(255,255,255,.55)!important;text-transform:uppercase}
 #loader .loader-spread .loader-pct{color:#5eeabe!important;font-size:13px!important;letter-spacing:.2em}
+
+/* ===== portal masuk ke dashboard utama ===== */
+#loader.welcoming{animation:portalZoom 1.05s cubic-bezier(.7,0,.2,1) both}
+@keyframes portalZoom{0%{opacity:1;transform:scale(1);filter:blur(0)}
+  55%{opacity:1;transform:scale(1.35);filter:blur(2px)}
+  100%{opacity:0;transform:scale(2.6);filter:blur(14px)}}
+#loader.welcoming::after{content:"";position:absolute;left:50%;top:50%;width:40vmin;height:40vmin;
+  margin:-20vmin 0 0 -20vmin;border-radius:50%;pointer-events:none;
+  border:2px solid rgba(94,234,190,.85);
+  box-shadow:0 0 60px rgba(94,234,190,.55),inset 0 0 60px rgba(94,234,190,.35);
+  animation:portalRing 1.05s cubic-bezier(.7,0,.2,1) both}
+@keyframes portalRing{0%{transform:scale(.25);opacity:0}35%{opacity:1}
+  100%{transform:scale(4.2);opacity:0}}
+body.entered #world,body.entered canvas{animation:portalArrive 1.2s cubic-bezier(.22,1,.36,1) both}
+@keyframes portalArrive{from{transform:scale(1.18);filter:blur(8px) brightness(1.25)}
+  to{transform:scale(1);filter:none}}
+@media(prefers-reduced-motion:reduce){
+  #loader.welcoming,body.entered #world{animation:none!important}}
