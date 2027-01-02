@@ -2221,3 +2221,17 @@ html[data-theme="dark"] .msg.user{color:#fff}
 .chat-fab:focus-visible,.chat-form .btn:focus-visible{
   outline:2px solid rgba(94,234,190,.8)!important;outline-offset:3px}
 
+
+/* ===== dashboard loading sebelum tombol Masuk ===== */
+@keyframes loaderRise{from{opacity:0;transform:translateY(18px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes loaderPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.loader-mark{animation:loaderRise .9s cubic-bezier(.22,1,.36,1) both,loaderPulse 3.2s ease-in-out 1s infinite}
+.loader-brand{animation:loaderRise .9s .15s cubic-bezier(.22,1,.36,1) both}
+.loader-tag{animation:loaderRise .9s .3s cubic-bezier(.22,1,.36,1) both}
+.loader-load{animation:loaderRise .8s .45s cubic-bezier(.22,1,.36,1) both}
+.loader-bar{height:3px!important;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.14)!important}
+#loaderFill{background:linear-gradient(90deg,#1ed16b,#5eeabe,#ff5147)!important;border-radius:99px;
+  box-shadow:0 0 14px rgba(94,234,190,.55)}
+.loader-spread{letter-spacing:.22em;font-size:11px}
+@media(prefers-reduced-motion:reduce){
+  .loader-mark,.loader-brand,.loader-tag,.loader-load{animation:none!important}}
