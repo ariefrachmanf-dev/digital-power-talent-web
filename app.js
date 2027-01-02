@@ -2755,9 +2755,9 @@ function initRoomStage(){
     const sub=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))), h=dt/sub;
     for(let sIdx=0;sIdx<sub;sIdx++){
       const err=target-current;
-      const wantVel=softCap(err*1.8,maxVel*0.92);
-      const wantAcc=softCap((wantVel-orbitVel)*3.2,maxAcc);
-      orbitAcc=dampF(orbitAcc,wantAcc,3.0,h);
+      const wantVel=softCap(err*2.6,maxVel*0.95);
+      const wantAcc=softCap((wantVel-orbitVel)*4.5,maxAcc);
+      orbitAcc=dampF(orbitAcc,wantAcc,4.5,h);
       orbitVel+=orbitAcc*h;
       current+=orbitVel*h;
       if(current<ORBIT_MIN){ current=ORBIT_MIN;
