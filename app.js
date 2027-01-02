@@ -125,8 +125,7 @@ function marqueeBlock(){
 /* ================= views ================= */
 function viewHomeInfo(){
   // Dimensi Jelajahi ala E Promo (rasa/logika, bukan aset):
-  // tipografi besar, kartu lengkung, planet bercincin,
-  // daftar manfaat, cara kerja, wordmark raksasa.
+  // tipografi besar, kartu lengkung, wordmark raksasa.
   return `
   <section class="section section-tight epromo-head">
     <p class="eyebrow reveal">Layanan Kami</p>
@@ -2566,7 +2565,6 @@ function initRoomStage(){
     stage.classList.toggle("room-entered",p>.3);
     stage.classList.toggle("room-deep",p>.72);
   }
-  function readTarget(){ /* orbit dikendalikan drag/roda/panah, bukan scroll halaman */ }
   // Sensitivitas roda diturunkan jauh: satu notch 100px hanya ~6,5
   // derajat (sebelumnya ~16,2), tambahan per event dibatasi, dan
   // target tidak boleh lari jauh di depan posisi kamera sekarang
@@ -2728,13 +2726,6 @@ function initRoomStage(){
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
       }
     }else if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
-    const flash=document.querySelector(".portal-flash");
-    if(flash){
-      const ft2=flyReverse?1-flyT:flyT;
-      const fr=Math.max(0,Math.min(1,(ft2-0.55)/0.45));
-      flash.style.opacity=fr>0&&fr<1?String(Math.pow(Math.sin(fr*Math.PI),1.6)):"0";
-      flash.style.transform=`translate(-50%,-50%) scale(${0.2+fr*3.2})`;
-    }
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);
