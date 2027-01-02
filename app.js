@@ -124,13 +124,24 @@ function marqueeBlock(){
 
 /* ================= views ================= */
 function viewHomeInfo(){
-  // Dimensi Jelajahi: isi beranda web lama sesudah hero
-  // (hero-nya animasi orbit), rasa dunia danau kita.
+  // Dimensi Jelajahi ala E Promo (rasa/logika, bukan aset):
+  // tipografi besar, kartu lengkung, planet bercincin,
+  // daftar manfaat, cara kerja, wordmark raksasa.
+  const benefits=[["Amanah","Kepercayaan dijaga dalam setiap data, dana, dan janji kerja."],
+    ["Integritas","Jujur pada proses, angka, dan hasil yang dilaporkan."],
+    ["Perjuangan","Bertumbuh bersama organisasi yang kami dampingi."],
+    ["Profesionalitas","Sistem kerja tertata dan dapat dipertanggungjawabkan."]];
+  const steps=[["Konsultasi","Ceritakan kebutuhan organisasi Anda, kami petakan masalah dan peluangnya."],
+    ["Strategi","Rencana fundraising, marketing, atau IT disusun terukur dan transparan."],
+    ["Eksekusi & Laporan","Tim menjalankan, Anda menerima laporan berkala yang bisa dipertanggungjawabkan."]];
   return `
-  <section class="section section-tight home-services dimension-islands">
+  <section class="section section-tight epromo-head">
     <p class="eyebrow reveal">Layanan Kami</p>
-    <h2 class="reveal">Solusi Digital Terbaik</h2>
-    <p class="lead reveal">Kami memberikan layanan menyeluruh untuk mendukung strategi digital Anda, mulai dari fundraising hingga solusi IT.</p>
+    <h2 class="epromo-display reveal">Solusi Digital<br><span>Terbaik</span></h2>
+    <p class="lead reveal">Layanan menyeluruh untuk strategi digital Anda, dari fundraising hingga solusi IT.</p>
+  </section>
+
+  <section class="section section-tight epromo-cards">
     <div class="doors-grid">
       <a class="door-card door-1 reveal" href="#/produk-jasa" data-door-filter="Digital Fundraising">
         <span class="door-num">01</span><span class="door-icon">${ICONS.fundraising}</span>
@@ -153,8 +164,26 @@ function viewHomeInfo(){
     </div>
   </section>
 
+  <section class="section section-tight epromo-planet">
+    <div class="planet" aria-hidden="true"><span class="planet-ring"></span><span class="planet-core"></span></div>
+    <p class="eyebrow reveal">Kenapa Kami</p>
+    <h2 class="reveal">Nilai yang mengorbit<br>di setiap pekerjaan</h2>
+  </section>
+
+  <section class="section section-tight epromo-benefits">
+    ${benefits.map(([v,d],i)=>`<div class="benefit-row reveal"><span class="benefit-num">0${i+1}</span><h3>${v}</h3><p>${d}</p></div>`).join("")}
+  </section>
+
   <section class="section section-tight dimension-horizon">
     ${statsBlock()}
+  </section>
+
+  <section class="section section-tight epromo-how">
+    <p class="eyebrow reveal">Cara Kerja</p>
+    <h2 class="reveal">Tiga langkah, tertata</h2>
+    <div class="how-grid">
+      ${steps.map(([v,d],i)=>`<article class="how-card reveal"><span class="how-num">0${i+1}</span><h3>${v}</h3><p>${d}</p></article>`).join("")}
+    </div>
   </section>
 
   <section class="section section-tight dimension-reflection">
@@ -164,12 +193,13 @@ function viewHomeInfo(){
     ${marqueeBlock()}
   </section>
 
-  <section class="section section-tight dimension-lantern">
+  <section class="section section-tight dimension-lantern epromo-contact">
     <span class="lantern-dot" aria-hidden="true"></span>
     <p class="eyebrow reveal">Kontak</p>
     <h2 class="reveal">Mulai bertumbuh bersama kami</h2>
     <p class="lead reveal">Senin–Jumat, 09.00–17.00 WIB · admin@digitalpowertalent.com · 0853-8507-7350</p>
     <p class="reveal"><a class="btn btn-primary" href="${WA}" target="_blank" rel="noopener">Hubungi Kami</a></p>
+    <div class="giant-wordmark" aria-hidden="true">DIGITAL POWER TALENT</div>
   </section>`;
 }
 
