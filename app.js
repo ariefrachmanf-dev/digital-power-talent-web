@@ -1768,14 +1768,14 @@ function initRoomStage(){
        vec4 adv=texture2D(uField,advUv);
        vel=(adv.rg*2.0-1.0)*3.0;
        float energy=adv.b;
-       float decay=exp(-uDt*2.1);
-       vel*=decay; energy*=exp(-uDt*1.7);
+       float decay=exp(-uDt*1.35);
+       vel*=decay; energy*=exp(-uDt*1.05);
        for(int i=0;i<8;i++){
           vec4 s=uSplat[i];
          vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
-         float g=exp(-dot(d,d)/0.0038);
-         vel+=s.zw*g*1.35;
-         energy+=g*min(1.0,length(s.zw)*0.55);
+         float g=exp(-dot(d,d)/0.0068);
+         vel+=s.zw*g*2.7;
+         energy+=g*min(1.0,length(s.zw)*0.85);
        }
        float vl=length(vel);
        if(vl>3.0) vel*=3.0/vl;
@@ -1793,17 +1793,17 @@ function initRoomStage(){
        vec4 f=texture2D(uField,vUv);
        vec2 vel=(f.rg*2.0-1.0)*3.0;
        float energy=f.b;
-       vec2 offset=vel*0.020;
+       vec2 offset=vel*0.040;
        vec2 uv=vUv-offset;
        vec2 dir=vel/max(length(vel),0.001);
-       float ca=energy*0.0042;
+       float ca=energy*0.0078;
        vec3 col;
        col.r=texture2D(uScene,uv+dir*ca).r;
        col.g=texture2D(uScene,uv+dir*ca*0.25).g;
        col.b=texture2D(uScene,uv-dir*ca).b;
        // Lapisan ASCII hanya di dalam jejak gelombang.
        vec2 px=vUv*uRes;
-       float cell=9.0;
+       float cell=8.0;
        vec2 cid=floor(px/cell);
        vec2 cf=fract(px/cell);
        float h=hash(cid);
@@ -1814,10 +1814,10 @@ function initRoomStage(){
        else if(h<0.75) glyph=max(step(abs(cf.x-0.5),0.09),
                                  step(abs(cf.y-0.5),0.09));     // silang
        else glyph=step(length(cf-0.5),0.20);                    // titik
-       float mask=smoothstep(0.10,0.50,energy)*step(0.25,h+lum*0.6);
+       float mask=smoothstep(0.04,0.30,energy)*step(0.18,h+lum*0.6);
        vec3 asciiCol=mix(vec3(0.55,1.0,0.78),vec3(1.0),lum);
-       col=mix(col,asciiCol,glyph*mask*0.55);
-       col+=energy*vec3(0.015,0.070,0.045);
+       col=mix(col,asciiCol,glyph*mask*0.82);
+       col+=energy*vec3(0.030,0.120,0.075);
        gl_FragColor=vec4(col,1.0);
      }`) : null;
   const WAKE_LOC = wakeOn ? {
@@ -2050,7 +2050,7 @@ function initRoomStage(){
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
     const cometTarget=idle?0:Math.max(speedNorm,Math.min(1,speed/420));
     stir.cometEnv=dampF(stir.cometEnv,cometTarget,
-                        cometTarget>stir.cometEnv?3.2:1.5,dt);
+                        cometTarget>stir.cometEnv?4.6:1.5,dt);
     if(stir.env<0.004&&stir.cometEnv<0.004){ stir.active=false; return; }
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
@@ -2093,17 +2093,17 @@ function initRoomStage(){
       let ax=0, ay=0, az=0;
       const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
       const d2=rx*rx+ry*ry+rz*rz;
-      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.42){
+      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.30){
         // Comet: sebagian massa mengejar kursor ke mana pun ia
         // pergi, membentuk ekor memanjang; sisanya menjaga glyph.
         const ox=Math.sin(org[i*8])*0.40*w, oy=Math.cos(org[i*8+1])*0.30*w;
         const tx=px+camRight[0]*ox+camUp[0]*oy;
         const ty=py+camRight[1]*ox+camUp[1]*oy;
         const tz=pz+camRight[2]*ox+camUp[2]*oy;
-        const ck=4.6*stir.cometEnv*dragK;
-        ax+=(tx-pos[j])*ck+(pvx-vel[j])*1.1*stir.cometEnv;
-        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*1.1*stir.cometEnv;
-        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*1.1*stir.cometEnv;
+        const ck=8.5*stir.cometEnv*dragK;
+        ax+=(tx-pos[j])*ck+(pvx-vel[j])*1.8*stir.cometEnv;
+        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*1.8*stir.cometEnv;
+        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*1.8*stir.cometEnv;
       }
       if(d2<R2){
         const fall0=1-d2/R2, fall=fall0*fall0;
@@ -2618,8 +2618,8 @@ function initRoomStage(){
         pt.dispActive=true;
         const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
         const disp=pt.disp, vel=pt.vel,
-              dmax=LOGO.w*(0.95+2.9*stir.cometEnv),
-              dsoft=LOGO.w*(0.65+2.2*stir.cometEnv);
+              dmax=LOGO.w*(0.95+4.2*stir.cometEnv),
+              dsoft=LOGO.w*(0.65+3.4*stir.cometEnv);
         let any=false;
         for(let i=0;i<pt.n;i++){ const j=i*3;
           if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
