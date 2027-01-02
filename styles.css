@@ -2486,3 +2486,8 @@ body.fly-explore .site-header,body.fly-back .site-header{
    total: tidak ada cincin menyatu kembali di belakang dashboard. */
 body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .hero-particle-wrap,
 body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .hero-particle-logo{opacity:0!important;visibility:hidden!important}
+
+/* Dashboard terlihat di dalam lingkaran portal, membesar
+   seperti zoom menembus cincin. */
+body.fly-explore .panel{visibility:visible!important;opacity:1!important;pointer-events:none!important}
+body.fly-back .panel{pointer-events:none!important}

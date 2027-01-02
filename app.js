@@ -2364,7 +2364,7 @@ function initRoomStage(){
         // lalu cincin membuka saat kamera menembus tengahnya.
         const lx=pt.local[j], ly=pt.local[j+1];
         const llen=Math.hypot(lx,ly)||1;
-        const ringR=LOGO.w*0.46;
+        const ringR=LOGO.w*0.62;
         const morph=(()=>{const x=Math.min(1,flyT/0.40);return x*x*x*(x*(x*6-15)+10);})();
         const me=morph*morph*(3-2*morph);
         const ringX=LOGO.x+camRight[0]*(lx/llen*ringR)+camUp[0]*(ly/llen*ringR);
@@ -2709,8 +2709,8 @@ function initRoomStage(){
     const bankTarget=softCap(-orbitVel*0.28,0.022);
     bank=dampF(bank,bankTarget,1.7,dt);
     if(flyActive){
-      flyT=Math.min(1,flyT+dt/2.8);
-      if(flyT>=0.84&&!flyOpened){
+      flyT=Math.min(1,flyT+dt/4);
+      if(flyT>=0.30&&!flyOpened){
         flyOpened=true;
         document.body.classList.add("dimension-explore");
         location.hash="#/jelajahi";
@@ -2721,7 +2721,7 @@ function initRoomStage(){
       }
     }
     if(flyReverse){
-      flyT=Math.max(0,flyT-dt/2.8);
+      flyT=Math.max(0,flyT-dt/4);
       if(flyT<=0){
         flyReverse=false;
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
@@ -2733,6 +2733,13 @@ function initRoomStage(){
       const ws=1+Math.pow(Math.max(0,(wt-0.45)/0.55),2)*0.35;
       warpCv.style.transform=`scale(${ws})`;
       warpCv.style.filter=wt>0.45&&wt<1?`blur(${(wt-0.45)*10}px) saturate(${1+(wt-0.45)})`:"";
+    }
+    const portalPanel=document.querySelector(".panel");
+    if(portalPanel){
+      const pt=flyReverse?1-flyT:flyT;
+      const pr=pt<=0.25?pt/0.25*18:18+Math.pow((pt-0.25)/0.75,1.7)*140;
+      portalPanel.style.clipPath=pr>0&&pr<155?`circle(${pr}% at 61.8% 42%)`:"";
+      portalPanel.style.filter=pt>0&&pt<1?`blur(${Math.max(0,(0.75-pt))*18}px) brightness(${1.25-pt*0.25})`:"";
     }
     const vig=document.querySelector(".portal-vignette");
     if(vig){
