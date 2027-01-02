@@ -2099,3 +2099,12 @@ html[data-theme="dark"] .msg.user{color:#fff}
     animation:none;transition:none}
   .chat-fab:hover,.chat-form .btn:hover,.chat-quick button:hover{transform:none}
 }
+
+/* ===== loading ramping: tombol Masuk slim, bar rapi ===== */
+#loader{--loader-enter-w:clamp(168px,13vw,198px)}
+.loader-enter{height:56px;padding:0 34px;font-size:18px;letter-spacing:.04em}
+.loader-bar{height:2px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.loader-bar span{border-radius:99px;background:linear-gradient(90deg,#1ed16b,#bfe8d2 70%,#ff8a80);box-shadow:0 0 12px rgba(94,234,190,.55)}
+.loader-spread{align-items:center}
+@media(max-width:820px){#loader{--loader-enter-w:min(172px,calc(100vw - 40px))}.loader-enter{height:52px;padding:0 26px;font-size:17px}}
+@media(max-height:540px) and (max-width:1100px){.loader-enter{height:46px}}
