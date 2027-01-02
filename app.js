@@ -684,7 +684,7 @@ function initHeroParticles(){
   const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
-              cutEnv:0,cdx:1,cdy:0};
+              cutEnv:0,cdx:1,cdy:0,cometEnv:0};
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -937,7 +937,7 @@ function initHeroParticles(){
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       if(p.dx||p.dy||p.vx||p.vy){
-        const springK=SPRING_K*(1-0.88*stir.intensity);
+        const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
         const sub=Math.max(1,Math.min(6,Math.ceil(dtDraw/(1/120)))),
               h=dtDraw/sub;
         for(let sIdx=0;sIdx<sub;sIdx++){
@@ -1525,7 +1525,7 @@ function initRoomStage(){
      kelap-kelip), massa terasa menyatu. */
   const ptProg = program(
     `attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aDot;
-     attribute float aPhase;
+     attribute float aPhase; attribute float aGlow;
      uniform mat4 uMVP; uniform float uSize; uniform float uH;
      uniform float uCamDist; uniform float uTime;
      varying vec3 vCol; varying float vAlpha;
@@ -1537,8 +1537,8 @@ function initRoomStage(){
        float shade=clamp(1.06-rel*0.85,0.30,1.14);
        float gf=0.55+fract(aPhase*0.371)*1.05;
        float glow=pow(0.5+0.5*sin(uTime*gf+aPhase*2.7),2.0);
-       vCol=aCol*shade*(0.78+0.42*glow);
-       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow);
+       vCol=mix(aCol*shade*(0.78+0.42*glow),vec3(1.0,0.99,0.97),clamp(aGlow,0.0,1.0)*0.62);
+       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow+0.35*clamp(aGlow,0.0,1.0));
        gl_PointSize=clamp(uSize*aDot.x*(1.05+0.30*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
      void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
@@ -1736,12 +1736,221 @@ function initRoomStage(){
       aCol:gl.getAttribLocation(ptProg,"aCol"),
       aDot:gl.getAttribLocation(ptProg,"aDot"),
       aPhase:gl.getAttribLocation(ptProg,"aPhase"),
+      aGlow:gl.getAttribLocation(ptProg,"aGlow"),
       uTime:gl.getUniformLocation(ptProg,"uTime"),
       uMVP:gl.getUniformLocation(ptProg,"uMVP"),
       uSize:gl.getUniformLocation(ptProg,"uSize"),
       uCamDist:gl.getUniformLocation(ptProg,"uCamDist"),
       uH:gl.getUniformLocation(ptProg,"uH")}
   };
+  /* ---- Cursor wake ala Emotion Agency (versi original DPT) ----
+     Jejak kursor membengkokkan gambar adegan di belakangnya,
+     memisahkan warna RGB di tepi gelombang, dan lapisan ASCII
+     muncul menembus di dalam jejak. Medan kecepatan satu pass
+     (ping-pong tekstur resolusi seperempat, RGBA8 terenkode),
+     adegan dirender ke framebuffer lalu dikomposit dengan
+     distorsi. Gagal FBO = render langsung seperti semula. */
+  const wakeOn = !reduced && matchMedia("(pointer:fine)").matches;
+  let wakeOK=false, wakeW=0, wakeH=0, fieldW=0, fieldH=0, fieldIdx=0;
+  let sceneTex=null, sceneFBO=null, sceneDepth=null;
+  const fieldTex=[null,null], fieldFBO=[null,null];
+  const wakeSplats=[]; let wakeLast=null, wakeLastDraw=performance.now();
+  const wakeFieldProg = wakeOn ? program(
+    `attribute vec2 aPos; varying vec2 vUv;
+     void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`,
+    `precision highp float; varying vec2 vUv;
+     uniform sampler2D uField; uniform float uDt; uniform float uAsp;
+     uniform vec4 uSplat[8];
+     void main(){
+       vec4 prev=texture2D(uField,vUv);
+       vec2 vel=(prev.rg*2.0-1.0)*3.0;
+       vec2 advUv=vUv-vel*uDt*0.16;
+       vec4 adv=texture2D(uField,advUv);
+       vel=(adv.rg*2.0-1.0)*3.0;
+       float energy=adv.b;
+       float decay=exp(-uDt*2.1);
+       vel*=decay; energy*=exp(-uDt*1.7);
+       for(int i=0;i<8;i++){
+          vec4 s=uSplat[i];
+         vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
+         float g=exp(-dot(d,d)/0.0038);
+         vel+=s.zw*g*1.35;
+         energy+=g*min(1.0,length(s.zw)*0.55);
+       }
+       float vl=length(vel);
+       if(vl>3.0) vel*=3.0/vl;
+       energy=clamp(energy,0.0,1.0);
+       gl_FragColor=vec4(vel/6.0+0.5,energy,1.0);
+     }`) : null;
+  const wakeCompProg = wakeOn ? program(
+    `attribute vec2 aPos; varying vec2 vUv;
+     void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`,
+    `precision highp float; varying vec2 vUv;
+     uniform sampler2D uScene; uniform sampler2D uField;
+     uniform vec2 uRes; uniform float uTime;
+     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+     void main(){
+       vec4 f=texture2D(uField,vUv);
+       vec2 vel=(f.rg*2.0-1.0)*3.0;
+       float energy=f.b;
+       vec2 offset=vel*0.020;
+       vec2 uv=vUv-offset;
+       vec2 dir=vel/max(length(vel),0.001);
+       float ca=energy*0.0042;
+       vec3 col;
+       col.r=texture2D(uScene,uv+dir*ca).r;
+       col.g=texture2D(uScene,uv+dir*ca*0.25).g;
+       col.b=texture2D(uScene,uv-dir*ca).b;
+       // Lapisan ASCII hanya di dalam jejak gelombang.
+       vec2 px=vUv*uRes;
+       float cell=9.0;
+       vec2 cid=floor(px/cell);
+       vec2 cf=fract(px/cell);
+       float h=hash(cid);
+       float lum=dot(col,vec3(0.299,0.587,0.114));
+       float glyph=0.0;
+       if(h<0.25) glyph=step(abs(cf.x-cf.y),0.14);              // garis miring
+       else if(h<0.5) glyph=step(abs(cf.x+cf.y-1.0),0.14);      // miring balik
+       else if(h<0.75) glyph=max(step(abs(cf.x-0.5),0.09),
+                                 step(abs(cf.y-0.5),0.09));     // silang
+       else glyph=step(length(cf-0.5),0.20);                    // titik
+       float mask=smoothstep(0.10,0.50,energy)*step(0.25,h+lum*0.6);
+       vec3 asciiCol=mix(vec3(0.55,1.0,0.78),vec3(1.0),lum);
+       col=mix(col,asciiCol,glyph*mask*0.55);
+       col+=energy*vec3(0.015,0.070,0.045);
+       gl_FragColor=vec4(col,1.0);
+     }`) : null;
+  const WAKE_LOC = wakeOn ? {
+    field:{aPos:gl.getAttribLocation(wakeFieldProg,"aPos"),
+      uField:gl.getUniformLocation(wakeFieldProg,"uField"),
+      uDt:gl.getUniformLocation(wakeFieldProg,"uDt"),
+      uAsp:gl.getUniformLocation(wakeFieldProg,"uAsp"),
+      uSplat:gl.getUniformLocation(wakeFieldProg,"uSplat[0]")},
+    comp:{aPos:gl.getAttribLocation(wakeCompProg,"aPos"),
+      uScene:gl.getUniformLocation(wakeCompProg,"uScene"),
+      uField:gl.getUniformLocation(wakeCompProg,"uField"),
+      uRes:gl.getUniformLocation(wakeCompProg,"uRes"),
+      uTime:gl.getUniformLocation(wakeCompProg,"uTime")}
+  } : null;
+  function wakeMakeTex(w,h){
+    const t=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    return t;
+  }
+  function wakeResize(){
+    if(!wakeOn) return;
+    if(wakeW===canvas.width && wakeH===canvas.height && wakeOK) return;
+    wakeW=canvas.width; wakeH=canvas.height;
+    fieldW=Math.max(160,Math.min(480,Math.round(wakeW/4)));
+    fieldH=Math.max(120,Math.min(360,Math.round(wakeH/4)));
+    try{
+      if(sceneTex) gl.deleteTexture(sceneTex);
+      if(sceneDepth) gl.deleteRenderbuffer(sceneDepth);
+      if(sceneFBO) gl.deleteFramebuffer(sceneFBO);
+      sceneTex=wakeMakeTex(wakeW,wakeH);
+      sceneDepth=gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER,sceneDepth);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,wakeW,wakeH);
+      sceneFBO=gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,
+        gl.TEXTURE_2D,sceneTex,0);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,
+        gl.RENDERBUFFER,sceneDepth);
+      wakeOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+      for(let i=0;i<2;i++){
+        if(fieldTex[i]) gl.deleteTexture(fieldTex[i]);
+        if(fieldFBO[i]) gl.deleteFramebuffer(fieldFBO[i]);
+        fieldTex[i]=wakeMakeTex(fieldW,fieldH);
+        fieldFBO[i]=gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER,fieldFBO[i]);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_2D,fieldTex[i],0);
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+          wakeOK=false;
+        gl.clearColor(0.5,0.5,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.bindTexture(gl.TEXTURE_2D,null);
+    }catch(e){ wakeOK=false; gl.bindFramebuffer(gl.FRAMEBUFFER,null); }
+    window.__dptWake={enabled:wakeOn,ok:wakeOK,field:[fieldW,fieldH]};
+  }
+  function wakeSplat(e){
+    if(!wakeOn || e.pointerType==="touch") return;
+    const now=performance.now();
+    const x=e.clientX/Math.max(1,innerWidth);
+    const y=1-e.clientY/Math.max(1,innerHeight);
+    if(wakeLast){
+      const dt=Math.max(4,now-wakeLast.t)/1000;
+      let vx=(x-wakeLast.x)/dt, vy=(y-wakeLast.y)/dt;
+      const sp=Math.hypot(vx,vy);
+      if(sp>0.02){
+        const cap=Math.min(1,2.6/Math.max(sp,0.001));
+        vx*=cap; vy*=cap;
+        const dist=Math.hypot(x-wakeLast.x,y-wakeLast.y);
+        const steps=Math.max(1,Math.min(6,Math.ceil(dist/0.035)));
+        for(let s=1;s<=steps;s++){
+          wakeSplats.push(wakeLast.x+(x-wakeLast.x)*s/steps,
+                          wakeLast.y+(y-wakeLast.y)*s/steps,vx,vy);
+        }
+        while(wakeSplats.length>32) wakeSplats.splice(0,4);
+      }
+    }
+    wakeLast={x,y,t:now};
+  }
+  function wakeUpdateField(dt){
+    if(!wakeOK) return;
+    const src=fieldIdx, dst=1-fieldIdx;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fieldFBO[dst]);
+    gl.viewport(0,0,fieldW,fieldH);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(wakeFieldProg);
+    const L=WAKE_LOC.field;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,fieldTex[src]);
+    gl.uniform1i(L.uField,0);
+    gl.uniform1f(L.uDt,Math.min(0.05,Math.max(0.001,dt)));
+    gl.uniform1f(L.uAsp,fieldW/Math.max(1,fieldH));
+    const count=Math.min(8,wakeSplats.length/4);
+    const arr=new Float32Array(32);
+    arr.set(wakeSplats.slice(0,count*4));
+    wakeSplats.length=0;
+    gl.uniform4fv(L.uSplat,arr);
+    gl.enableVertexAttribArray(L.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
+    gl.vertexAttribPointer(L.aPos,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.disableVertexAttribArray(L.aPos);
+    fieldIdx=dst;
+  }
+  function wakeComposite(nowS){
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(wakeCompProg);
+    const L=WAKE_LOC.comp;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,sceneTex);
+    gl.uniform1i(L.uScene,0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,fieldTex[fieldIdx]);
+    gl.uniform1i(L.uField,1);
+    gl.uniform2f(L.uRes,canvas.width,canvas.height);
+    gl.uniform1f(L.uTime,nowS);
+    gl.enableVertexAttribArray(L.aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
+    gl.vertexAttribPointer(L.aPos,2,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.disableVertexAttribArray(L.aPos);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,null);
+  }
+
   // Scratch per frame yang dipakai ulang (tanpa alokasi/GC):
   const mvpScratch=new Float32Array(16), perspScratch=new Float32Array(16),
         lookScratch=new Float32Array(16), ducksScratch=new Float32Array(12),
@@ -1779,7 +1988,7 @@ function initRoomStage(){
   const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
-              cutEnv:0,cdx:1,cdy:0};
+              cutEnv:0,cdx:1,cdy:0,cometEnv:0};
   let lastPointer=null;
   function queuePointerImpulse(e){
     if(reduced||!pt||!logoScreen) { lastPointer=null; stir.active=false; return; }
@@ -1788,7 +1997,7 @@ function initRoomStage(){
     const x=e.clientX, y=e.clientY, now=performance.now();
     const mx=x-logoScreen.x, my=y-logoScreen.y;
     const nd=(mx/(logoScreen.rx*1.9))**2+(my/(logoScreen.ry*1.9))**2;
-    if(nd>1){ lastPointer=null; stir.lastMove=Math.min(stir.lastMove,performance.now()-50); return; }
+    stir.far=nd>1; // kursor jauh: massa partikel tetap mengejar (comet)
     if(lastPointer&&lastPointer.id===e.pointerId){
       const dt=(now-lastPointer.t)/1000;
       if(dt>0.004&&dt<0.12){
@@ -1839,7 +2048,10 @@ function initRoomStage(){
     const stirNorm=Math.abs(stirNormS);
     const envTarget=idle?0:Math.max(speedNorm,stirNorm);
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
-    if(stir.env<0.004){ stir.active=false; return; }
+    const cometTarget=idle?0:Math.max(speedNorm,Math.min(1,speed/420));
+    stir.cometEnv=dampF(stir.cometEnv,cometTarget,
+                        cometTarget>stir.cometEnv?3.2:1.5,dt);
+    if(stir.env<0.004&&stir.cometEnv<0.004){ stir.active=false; return; }
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
     stir.intensity=intensity;
@@ -1881,6 +2093,18 @@ function initRoomStage(){
       let ax=0, ay=0, az=0;
       const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
       const d2=rx*rx+ry*ry+rz*rz;
+      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.42){
+        // Comet: sebagian massa mengejar kursor ke mana pun ia
+        // pergi, membentuk ekor memanjang; sisanya menjaga glyph.
+        const ox=Math.sin(org[i*8])*0.40*w, oy=Math.cos(org[i*8+1])*0.30*w;
+        const tx=px+camRight[0]*ox+camUp[0]*oy;
+        const ty=py+camRight[1]*ox+camUp[1]*oy;
+        const tz=pz+camRight[2]*ox+camUp[2]*oy;
+        const ck=4.6*stir.cometEnv*dragK;
+        ax+=(tx-pos[j])*ck+(pvx-vel[j])*1.1*stir.cometEnv;
+        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*1.1*stir.cometEnv;
+        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*1.1*stir.cometEnv;
+      }
       if(d2<R2){
         const fall0=1-d2/R2, fall=fall0*fall0;
         const d=Math.sqrt(d2)||1e-6, inv=1/d;
@@ -2329,10 +2553,12 @@ function initRoomStage(){
          org:new Float32Array(org),
          pos:new Float32Array(home),
          disp:new Float32Array(n*3), vel:new Float32Array(n*3),
+         glow:new Float32Array(n),
          col:new Float32Array(col),
          dot:new Float32Array(dot),
          posBuf:gl.createBuffer(), colBuf:gl.createBuffer(),
-         dotBuf:gl.createBuffer(), phaseBuf:gl.createBuffer() };
+         dotBuf:gl.createBuffer(), phaseBuf:gl.createBuffer(),
+         glowBuf:gl.createBuffer() };
     // Bukti terukur untuk verifikasi: hanya 2 warna, 0 campuran.
     window.__dptLogoParticles={n,green:greenCount,red:redCount,mixed:0,
       uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h,
@@ -2346,6 +2572,8 @@ function initRoomStage(){
     gl.bufferData(gl.ARRAY_BUFFER,pt.dot,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.phase,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,pt.glowBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,pt.glow,gl.DYNAMIC_DRAW);
   }
 
   function resize(force){
@@ -2370,6 +2598,7 @@ function initRoomStage(){
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
     gl.viewport(0,0,canvas.width,canvas.height);
+    wakeResize();
   }
 
   /* Debu logo hidup mandiri: napas, melayang di udara, aliran
@@ -2387,8 +2616,10 @@ function initRoomStage(){
       applyStirField(h,now);
       if(pt.dispActive||stir.intensity>0){
         pt.dispActive=true;
-        const springK=SPRING_K*(1-0.88*stir.intensity);
-        const disp=pt.disp, vel=pt.vel, dmax=LOGO.w*0.95, dsoft=LOGO.w*0.65;
+        const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
+        const disp=pt.disp, vel=pt.vel,
+              dmax=LOGO.w*(0.95+2.9*stir.cometEnv),
+              dsoft=LOGO.w*(0.65+2.2*stir.cometEnv);
         let any=false;
         for(let i=0;i<pt.n;i++){ const j=i*3;
           if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
@@ -2484,12 +2715,20 @@ function initRoomStage(){
       // lebar logo agar massa tidak meledak hilang
       const disp=pt.disp;
       pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
+      pt.glow[i]=Math.min(1,Math.hypot(disp[j],disp[j+1],disp[j+2])/(LOGO.w*0.85));
     }
   }
 
 
   function draw(){
     resize();
+    const wakeDt=(performance.now()-wakeLastDraw)/1000;
+    wakeLastDraw=performance.now();
+    if(wakeOK){
+      wakeUpdateField(wakeDt);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFBO);
+      gl.viewport(0,0,canvas.width,canvas.height);
+    }
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2;
     const shot=shotAt(current);
@@ -2622,9 +2861,10 @@ function initRoomStage(){
       gl.uniform1f(P.uCamDist,dist);
       gl.uniform1f(P.uH,canvas.height);
       gl.uniform1f(P.uTime,nowS);
-      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot, pPhase=P.aPhase;
+      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot, pPhase=P.aPhase, pGlow=P.aGlow;
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
       gl.enableVertexAttribArray(pDot); gl.enableVertexAttribArray(pPhase);
+      if(pGlow>=0) gl.enableVertexAttribArray(pGlow);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
       // bufferSubData: alokasi GPU sekali di buildParticles,
       // per frame hanya isi yang diperbarui
@@ -2636,6 +2876,9 @@ function initRoomStage(){
       gl.vertexAttribPointer(pDot,2,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
       gl.vertexAttribPointer(pPhase,1,gl.FLOAT,false,0,0);
+      if(pGlow>=0){ gl.bindBuffer(gl.ARRAY_BUFFER,pt.glowBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,pt.glow);
+        gl.vertexAttribPointer(pGlow,1,gl.FLOAT,false,0,0); }
       // OKLUSI BENAR: depth test + depth write menyala, jadi titik
       // terdekat kamera menutupi yang jauh apa pun urutan gambarnya.
       // (Dulu depthMask(false): semua lapis tercampur alpha dan sisi
@@ -2649,7 +2892,9 @@ function initRoomStage(){
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
       gl.disableVertexAttribArray(pDot); gl.disableVertexAttribArray(pPhase);
+      if(pGlow>=0) gl.disableVertexAttribArray(pGlow);
     }
+    if(wakeOK) wakeComposite(nowS);
   }
 
   let lastStageP=null;
@@ -2702,8 +2947,11 @@ function initRoomStage(){
     lastPointer={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()};
     stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
   });
+  addEventListener("pointermove",e=>{
+    wakeSplat(e);
+    if(e.pointerType!=="touch"||e.buttons) queuePointerImpulse(e);
+  },{passive:true});
   stage.addEventListener("pointermove",e=>{
-    queuePointerImpulse(e); // sapuan dekat logo mengacak butiran
     if(dragX===null || e.pointerId!==dragId) return;
     const dx=e.clientX-dragX; dragX=e.clientX;
     if(dragTouch){
@@ -2934,43 +3182,6 @@ addEventListener("hashchange", render);
 
 
 
-/* asap kursor: kepulan lembut transparan menyatu dengan web */
-(function(){
-  if(matchMedia("(pointer:coarse)").matches||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-  const cv=document.createElement("canvas"); cv.className="cursor-trail"; document.body.appendChild(cv);
-  const ctx=cv.getContext("2d"); let W,H;
-  const size=()=>{ W=cv.width=innerWidth; H=cv.height=innerHeight; };
-  size(); addEventListener("resize",size,{passive:true});
-  const puffs=[]; let raf=null,lastX=null,lastY=null,lastT=0;
-  function draw(now){
-    ctx.clearRect(0,0,W,H);
-    for(let i=puffs.length-1;i>=0;i--){
-      const p=puffs[i],age=(now-p.t)/1400;
-      if(age>=1){ puffs.splice(i,1); continue; }
-      const r=14+age*70, a=0.10*(1-age)*(1-age);
-      const x=p.x+p.vx*age*60, y=p.y+p.vy*age*60-age*26;
-      const g=ctx.createRadialGradient(x,y,0,x,y,r);
-      g.addColorStop(0,"rgba(205,245,228,"+a+")");
-      g.addColorStop(0.55,"rgba(150,230,200,"+(a*0.55)+")");
-      g.addColorStop(1,"rgba(150,230,200,0)");
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.fill();
-    }
-    raf=puffs.length?requestAnimationFrame(draw):null;
-    if(!puffs.length) ctx.clearRect(0,0,W,H);
-  }
-  addEventListener("pointermove",e=>{
-    const now=performance.now();
-    if(lastX!==null){
-      const dx=e.clientX-lastX,dy=e.clientY-lastY,d=Math.hypot(dx,dy);
-      if(d>4){
-        const steps=Math.max(1,Math.min(14,Math.ceil(d/7)));
-        for(let s=1;s<=steps;s++){
-          puffs.push({x:lastX+dx*s/steps,y:lastY+dy*s/steps,t:now,vx:dx*0.012,vy:dy*0.012});
-        }
-        while(puffs.length>160) puffs.shift();
-        lastX=e.clientX; lastY=e.clientY; lastT=now;
-      }
-    }else{ lastX=e.clientX; lastY=e.clientY; }
-    if(!raf) raf=requestAnimationFrame(draw);
-  },{passive:true});
-})();
+/* Efek kursor: cursor wake WebGL di initRoomStage (distorsi +
+   RGB split + ASCII) dan massa partikel comet mengejar kursor,
+   menggantikan asap lama. */
