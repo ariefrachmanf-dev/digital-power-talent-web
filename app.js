@@ -2366,7 +2366,7 @@ function initRoomStage(){
     const r=stickyEl.getBoundingClientRect();
     cachedStageW=innerWidth; cachedStageH=innerHeight;
     cachedDpr=devicePixelRatio||1;
-    const dpr=Math.min(phoneLike()?1.25:1.5,devicePixelRatio||1)*renderScale;
+    const dpr=Math.min(phoneLike()?1.15:1.25,devicePixelRatio||1)*renderScale;
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
     gl.viewport(0,0,canvas.width,canvas.height);
@@ -2382,7 +2382,7 @@ function initRoomStage(){
     if(!pt || reduced) return;
     // Fisika substep tetap ~120Hz: frame drop tidak membuat
     // lompatan integrasi; medan+spring dipecah langkah kecil.
-    const sub=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))), h=dt/sub;
+    const sub=Math.max(1,Math.min(3,Math.ceil(dt/(1/90)))), h=dt/sub;
     for(let sIdx=0;sIdx<sub;sIdx++){
       applyStirField(h,now);
       if(pt.dispActive||stir.intensity>0){
@@ -2742,16 +2742,16 @@ function initRoomStage(){
     // hanya resolusi render, itu pun sementara saat terbukti berat.
     if(rawDt>0.004 && rawDt<0.10 && now>adaptiveWarmUntil){
       frameEma=dampF(frameEma,rawDt*1000,3,rawDt);
-      if(++frameCount>=120){
+      if(++frameCount>=45){
         frameCount=0;
-        if(frameEma>24 && renderScale>0.72){
-          renderScale=Math.max(0.72,renderScale-0.07);
+        if(frameEma>19 && renderScale>0.58){
+          renderScale=Math.max(0.58,renderScale-0.10);
           sizeDirty=true; resize(true);
-          adaptiveWarmUntil=now+1500; // beri waktu menilai skala baru
-        }else if(frameEma<18.5 && renderScale<1){
+          adaptiveWarmUntil=now+700;
+        }else if(frameEma<15.5 && renderScale<1){
           renderScale=Math.min(1,renderScale+0.05);
           sizeDirty=true; resize(true);
-          adaptiveWarmUntil=now+1500;
+          adaptiveWarmUntil=now+1200;
         }
       }
     }
