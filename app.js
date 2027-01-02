@@ -478,6 +478,7 @@ function render(){
   let matched = null, m = null;
   for(const r of ROUTES){ const mm = path.match(r.re); if(mm){ matched = r; m = mm; break; } }
   document.body.classList.toggle("route-home", path === "/");
+  if(path!=="/jelajahi") document.body.classList.remove("dimension-explore");
   const panel = $("#panel"), body = $("#panelBody");
   if(matched && matched.view){
     document.title = matched.title;
@@ -2698,6 +2699,7 @@ function initRoomStage(){
       flyT=Math.min(1,flyT+dt/2.3);
       if(flyT>=0.84&&!flyOpened){
         flyOpened=true;
+        document.body.classList.add("dimension-explore");
         location.hash="#/jelajahi";
       }
       if(flyT>=1){

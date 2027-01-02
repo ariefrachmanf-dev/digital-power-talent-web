@@ -2265,3 +2265,20 @@ body.entered #world,body.entered canvas{animation:warpIn 1.25s cubic-bezier(.22,
 body.fly-explore .scene-part,body.fly-explore #sceneIntro{opacity:0!important;transition:opacity .35s ease}
 body.fly-explore .site-header{opacity:.25;transition:opacity .6s ease}
 @media(prefers-reduced-motion:reduce){body.fly-explore .scene-part,body.fly-explore .site-header{transition:none}}
+
+/* Dimensi lain: dashboard Jelajahi memenuhi layar sesudah
+   menembus lingkaran portal, bukan panel geser dari kanan. */
+body.dimension-explore .panel{
+  top:0;right:0;bottom:0;left:0;width:100%;max-width:none;
+  border-radius:0;border:none;
+  transform:scale(1.06);opacity:0;filter:blur(14px) brightness(1.25);
+  transition:transform 1s cubic-bezier(.22,1,.36,1),opacity .7s ease,filter 1s ease;
+}
+body.dimension-explore .panel.open{
+  transform:scale(1);opacity:1;filter:blur(0) brightness(1);
+}
+body.dimension-explore .panel-body{padding-top:110px}
+@media(max-width:760px){body.dimension-explore .panel-body{padding-top:150px}}
+@media(prefers-reduced-motion:reduce){
+  body.dimension-explore .panel{transition:none;transform:none;filter:none}
+}
