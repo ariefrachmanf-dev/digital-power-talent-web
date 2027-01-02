@@ -2932,15 +2932,38 @@ renderCartCount();
 render();
 addEventListener("hashchange", render);
 
-/* cahaya mengikuti kursor: satu div, lerp rAF, tanpa layout */
+
+/* jejak cahaya kursor seperti stabilo: garis tebal lembut memudar */
 (function(){
   if(matchMedia("(pointer:coarse)").matches||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-  const el=document.createElement("div"); el.className="cursor-light"; document.body.appendChild(el);
-  let tx=innerWidth/2,ty=innerHeight/2,x=tx,y=ty,raf=null;
-  const step=()=>{ x+=(tx-x)*0.14; y+=(ty-y)*0.14;
-    el.style.transform="translate3d("+x+"px,"+y+"px,0)";
-    raf=(Math.abs(tx-x)>0.5||Math.abs(ty-y)>0.5)?requestAnimationFrame(step):null; };
-  addEventListener("pointermove",e=>{ tx=e.clientX; ty=e.clientY; el.classList.add("on");
-    if(!raf) raf=requestAnimationFrame(step); },{passive:true});
-  document.documentElement.addEventListener("pointerleave",()=>el.classList.remove("on"));
+  const cv=document.createElement("canvas"); cv.className="cursor-trail"; document.body.appendChild(cv);
+  const ctx=cv.getContext("2d"); let W,H;
+  const size=()=>{ W=cv.width=innerWidth; H=cv.height=innerHeight; };
+  size(); addEventListener("resize",size,{passive:true});
+  const pts=[]; let raf=null;
+  const LIFE=900;
+  function draw(now){
+    ctx.clearRect(0,0,W,H);
+    while(pts.length&&now-pts[0].t>LIFE) pts.shift();
+    if(pts.length>1){
+      ctx.lineCap="round"; ctx.lineJoin="round";
+      for(let i=1;i<pts.length;i++){
+        const a=pts[i-1],b=pts[i],age=(now-b.t)/LIFE;
+        const fade=Math.max(0,1-age);
+        ctx.strokeStyle="rgba(150,240,205,"+(0.16*fade)+")";
+        ctx.lineWidth=46*fade+6;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        ctx.strokeStyle="rgba(220,255,240,"+(0.20*fade)+")";
+        ctx.lineWidth=18*fade+3;
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+    }
+    raf=pts.length?requestAnimationFrame(draw):null;
+    if(!pts.length) ctx.clearRect(0,0,W,H);
+  }
+  addEventListener("pointermove",e=>{
+    pts.push({x:e.clientX,y:e.clientY,t:performance.now()});
+    if(pts.length>90) pts.shift();
+    if(!raf) raf=requestAnimationFrame(draw);
+  },{passive:true});
 })();
