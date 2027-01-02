@@ -807,7 +807,7 @@ function initHeroParticles(){
           const cutK=stir.cutEnv*dragK, cnx=-stir.cdy, cny=stir.cdx;
           const followK=4.6*stir.env*dragK;
           const pullK=1.5*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
-          const vortexK=2.6*wpx*stirNormS*dragK*stir.env;
+          const vortexK=4.2*wpx*stirNormS*dragK*stir.env;
           const cVortexK=2.2*wpx*stirNormS*dragK*stir.env;
           const cPullK=1.6*wpx*stirNorm*dragK*stir.env;
           for(const q of points){
@@ -1863,7 +1863,7 @@ function initRoomStage(){
     const pos=pt.pos, vel=pt.vel, org=pt.org;
     const followK=4.6*stir.env*dragK;
     const pullK=1.5*w*(0.35+0.65*stir.env)*dragK*stir.env;
-    const vortexK=2.6*w*stirNormS*dragK*stir.env;
+    const vortexK=4.2*w*stirNormS*dragK*stir.env;
     const centerVortexK=2.2*w*stirNormS*dragK*stir.env;
     const centerPullK=1.6*w*stirNorm*dragK*stir.env;
     const accelMax=18*w, velMax=3.6*w;
@@ -1902,7 +1902,7 @@ function initRoomStage(){
         ax+=pvx*dirK; ay+=pvy*dirK; az+=pvz*dirK;
         const sideK=3.5*w*intensity*fall*vary*Math.tanh((rx*nwx+ry*nwy+rz*nwz)/(0.08*w));
         ax+=nwx*sideK; ay+=nwy*sideK; az+=nwz*sideK;
-        const tb=2.2*w*intensity*fall*vary, ph=org[i*8];
+        const tb=3.4*w*intensity*fall*vary, ph=org[i*8];
         ax+=Math.sin(ph*7.1+now*0.011)*tb;
         ay+=Math.cos(ph*5.3+now*0.009)*tb*0.8;
         az+=Math.sin(ph*6.7-now*0.010)*tb*0.6;
