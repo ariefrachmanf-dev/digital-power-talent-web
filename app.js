@@ -1776,8 +1776,10 @@ function initRoomStage(){
          vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
          float g=exp(-dot(d,d)/0.0016);
          vel+=s.zw*g*0.9;
-         energy+=g*(0.045+min(1.0,length(s.zw)*0.30));
+         energy+=g*(0.020+min(1.0,length(s.zw)*0.30));
        }
+       vel=mix((prev.rg*2.0-1.0)*3.0,vel,0.45);
+       energy=mix(prev.b,energy,0.40);
        float vl=length(vel);
        if(vl>3.0) vel*=3.0/vl;
        energy=clamp(energy,0.0,1.0);
@@ -1794,10 +1796,10 @@ function initRoomStage(){
        vec4 f=texture2D(uField,vUv);
        vec2 vel=(f.rg*2.0-1.0)*3.0;
        float energy=f.b;
-       vec2 offset=vel*0.0035;
+       vec2 offset=vel*0.0012;
        vec2 uv=vUv-offset;
        vec2 dir=vel/max(length(vel),0.001);
-       float ca=energy*0.0008;
+       float ca=0.0;
        vec3 col;
        col.r=texture2D(uScene,uv+dir*ca).r;
        col.g=texture2D(uScene,uv+dir*ca*0.25).g;
@@ -1817,8 +1819,9 @@ function initRoomStage(){
        else glyph=step(length(cf-0.5),0.20);                    // titik
        float mask=smoothstep(0.25,0.75,energy)*step(0.45,h+lum*0.6);
        vec3 asciiCol=mix(vec3(0.55,1.0,0.78),vec3(1.0),lum);
-       col=mix(col,asciiCol,glyph*mask*0.07);
-       col+=energy*vec3(0.018,0.062,0.040)+pow(energy,3.0)*vec3(0.035,0.085,0.055);
+       col=mix(col,asciiCol,glyph*mask*0.0);
+       float glowE=energy*energy*(3.0-2.0*energy);
+       col+=glowE*vec3(0.022,0.075,0.048);
        gl_FragColor=vec4(col,1.0);
      }`) : null;
   const WAKE_LOC = wakeOn ? {
