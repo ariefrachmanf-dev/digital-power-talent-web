@@ -2312,3 +2312,56 @@ body.dimension-explore .panel.open{
   transform:none!important;
   transition:opacity .7s ease,filter 1s ease!important;
 }
+
+/* Dimensi Jelajahi senada animasi orbit: danau malam,
+   tiga pulau layanan, statistik horizon, refleksi mitra,
+   lentera kontak. */
+body.dimension-explore .panel{
+  background:
+    radial-gradient(120% 60% at 78% 0%,rgba(94,234,190,.10),transparent 60%),
+    radial-gradient(90% 50% at 12% 100%,rgba(245,51,46,.07),transparent 60%),
+    linear-gradient(180deg,#04120c 0%,#06231a 55%,#03100b 100%);
+  color:#eafff5;
+}
+body.dimension-explore .panel h2,
+body.dimension-explore .panel h3{color:#f2fff8}
+body.dimension-explore .panel .lead,
+body.dimension-explore .panel p{color:rgba(234,255,245,.78)}
+body.dimension-explore .door-card{
+  background:rgba(10,38,28,.55);
+  border:1px solid rgba(94,234,190,.22);
+  backdrop-filter:blur(14px);
+  box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+}
+body.dimension-explore .door-card:hover{
+  border-color:rgba(94,234,190,.55);
+  box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 42px rgba(94,234,190,.16);
+}
+body.dimension-explore .door-3:hover{
+  border-color:rgba(245,120,110,.55);
+  box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 42px rgba(245,51,46,.16);
+}
+body.dimension-explore .dimension-horizon .stats{
+  border-top:1px solid rgba(94,234,190,.28);
+  border-bottom:1px solid rgba(94,234,190,.14);
+  padding-block:34px;
+}
+body.dimension-explore .stat-num{color:#5eeabe}
+body.dimension-explore .stat-label{color:rgba(234,255,245,.66)}
+body.dimension-explore .partner-chip{
+  background:rgba(10,38,28,.5);
+  border-color:rgba(94,234,190,.18);
+  color:rgba(234,255,245,.85);
+}
+body.dimension-explore .dimension-lantern{position:relative;text-align:left}
+body.dimension-explore .lantern-dot{
+  position:absolute;top:34px;right:8%;
+  width:12px;height:12px;border-radius:50%;
+  background:#ff5a4e;
+  box-shadow:0 0 18px 6px rgba(245,51,46,.55),0 0 60px 24px rgba(245,51,46,.22);
+  animation:lanternPulse 3.2s ease-in-out infinite;
+}
+@keyframes lanternPulse{0%,100%{opacity:.75}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  body.dimension-explore .lantern-dot{animation:none}
+}

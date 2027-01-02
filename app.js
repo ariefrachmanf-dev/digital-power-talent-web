@@ -124,59 +124,53 @@ function marqueeBlock(){
 
 /* ================= views ================= */
 function viewHomeInfo(){
+  // Dimensi Jelajahi: isi beranda web lama sesudah hero
+  // (hero-nya animasi orbit), rasa dunia danau kita.
   return `
-  <section class="page-hero"><p class="eyebrow">Jelajahi</p><h1>Satu mitra untuk fundraising, marketing, dan IT</h1></section>
-  <section class="section section-tight home-services">
-    <p class="eyebrow reveal">Layanan Utama</p>
-    <h2 class="reveal">Satu mitra untuk fundraising, marketing, dan IT</h2>
-    <p class="lead reveal">Fokus kami jelas: membantu organisasi sosial dan bisnis bertumbuh secara profesional, tepercaya, dan berintegritas.</p>
+  <section class="section section-tight home-services dimension-islands">
+    <p class="eyebrow reveal">Layanan Kami</p>
+    <h2 class="reveal">Solusi Digital Terbaik</h2>
+    <p class="lead reveal">Kami memberikan layanan menyeluruh untuk mendukung strategi digital Anda, mulai dari fundraising hingga solusi IT.</p>
     <div class="doors-grid">
       <a class="door-card door-1 reveal" href="#/produk-jasa" data-door-filter="Digital Fundraising">
         <span class="door-num">01</span><span class="door-icon">${ICONS.fundraising}</span>
         <h3>Digital Fundraising</h3>
-        <p>Strategi fundraising berbasis data, landing page donasi, kampanye iklan, integrasi payment gateway, dan laporan real-time.</p>
-        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+        <p>Konsultasi, strategi, dan implementasi digital fundraising yang efektif dan terukur untuk lembaga sosial dan organisasi nirlaba.</p>
+        <span class="door-cta">Selengkapnya <i aria-hidden="true">→</i></span>
       </a>
       <a class="door-card door-2 reveal" href="#/produk-jasa" data-door-filter="Digital Marketing">
         <span class="door-num">02</span><span class="door-icon">${ICONS.marketing}</span>
         <h3>Digital Marketing</h3>
-        <p>Social media management, branding, campaign Meta/Google/TikTok Ads, copywriting, desain, video pendek, dan analitik kampanye.</p>
-        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+        <p>Social media management, branding, content creation, dan campaign management untuk meningkatkan brand awareness dan konversi.</p>
+        <span class="door-cta">Selengkapnya <i aria-hidden="true">→</i></span>
       </a>
       <a class="door-card door-3 reveal" href="#/produk-jasa" data-door-filter="System &amp; IT">
         <span class="door-num">03</span><span class="door-icon">${ICONS.it}</span>
         <h3>Konsultasi &amp; IT Solutions</h3>
-        <p>Keamanan informasi, identitas digital, pengolahan data, IT support, serta pengembangan website dan aplikasi web.</p>
-        <span class="door-cta">Masuk pintu ini <i aria-hidden="true">→</i></span>
+        <p>Konsultasi keamanan informasi, penyediaan identitas digital, pengolahan data, dan IT support untuk bisnis Anda.</p>
+        <span class="door-cta">Selengkapnya <i aria-hidden="true">→</i></span>
       </a>
     </div>
   </section>
 
-  <section class="section section-tight">
-    <div class="split">
-      <div>
-        <p class="eyebrow reveal">Cerita Kami</p>
-        <h2 class="reveal">Berawal dari kebutuhan tata kelola yang lebih berkeadilan</h2>
-        <p class="lead reveal">PT. Digital Power Talent berawal dari kebutuhan sebuah yayasan pesantren akan tata kelola sumber daya manusia dan imbalan tim yang lebih tertata serta berkeadilan. Dari kebutuhan itu, kami berkembang menjadi perusahaan jasa profesional yang membantu yayasan dan organisasi menyeimbangkan misi sosial, sistem kerja, pendapatan, dan pengelolaan tim.</p>
-        <p class="reveal"><a class="btn btn-ghost btn-sm" href="#/tentang">Baca Tentang Kami</a></p>
-      </div>
-      <div>${statsBlock()}</div>
-    </div>
+  <section class="section section-tight dimension-horizon">
+    ${statsBlock()}
   </section>
 
-  <section class="section section-tight">
+  <section class="section section-tight dimension-reflection">
     <p class="eyebrow reveal">Klien &amp; Mitra</p>
     <h2 class="reveal">Dipercaya oleh 50+ Organisasi Terkemuka</h2>
     <p class="lead reveal" style="margin-bottom:42px">Yayasan, pesantren, organisasi sosial, dan perusahaan teknologi yang pernah berjalan bersama kami.</p>
     ${marqueeBlock()}
   </section>
 
-  <section class="section section-tight">
-    <p class="eyebrow reveal">Blog</p>
-    <h2 class="reveal">Catatan dan panduan terbaru</h2>
-    <div class="grid-3" style="margin-top:42px">${ARTICLES.map(articleCard).join("")}</div>
-  </section>
-  ${ctaBand()}`;
+  <section class="section section-tight dimension-lantern">
+    <span class="lantern-dot" aria-hidden="true"></span>
+    <p class="eyebrow reveal">Kontak</p>
+    <h2 class="reveal">Mulai bertumbuh bersama kami</h2>
+    <p class="lead reveal">Senin–Jumat, 09.00–17.00 WIB · admin@digitalpowertalent.com · 0853-8507-7350</p>
+    <p class="reveal"><a class="btn btn-primary" href="${WA}" target="_blank" rel="noopener">Hubungi Kami</a></p>
+  </section>`;
 }
 
 function articleCard(a, i){
