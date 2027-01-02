@@ -2308,3 +2308,8 @@ body.entered #world,body.entered canvas{animation:portalArrive 1.2s cubic-bezier
   animation:portalCloud 1.25s cubic-bezier(.6,0,.2,1) both!important}
 @keyframes portalCloud{0%{transform:scale(.25) translateY(4%);opacity:0}
   30%{opacity:1}100%{transform:scale(4.4) translateY(-6%);opacity:0}}
+
+/* ===== tanpa portal: masuk lembut biasa ===== */
+#loader.welcoming{animation:none!important;opacity:0;transition:opacity .7s ease}
+#loader.welcoming::after{display:none!important;content:none!important}
+body.entered #world,body.entered canvas{animation:none!important}
