@@ -2726,6 +2726,11 @@ function initRoomStage(){
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
       }
     }else if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
+    const vig=document.querySelector(".portal-vignette");
+    if(vig){
+      const vt=flyReverse?1-flyT:flyT;
+      vig.style.opacity=vt>0&&vt<1?String(Math.sin(vt*Math.PI)*0.9):"0";
+    }
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);
