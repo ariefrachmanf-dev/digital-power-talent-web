@@ -2481,3 +2481,8 @@ body.fly-explore .site-header,body.fly-back .site-header{
 /* Warp membuka dashboard: panel membesar dari tengah
    dengan blur menajam, seolah menembus cincin. */
 .room-gl{transform-origin:61.8% 42%}
+
+/* Sesudah mendarat di Jelajahi, partikel logo disembunyikan
+   total: tidak ada cincin menyatu kembali di belakang dashboard. */
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .hero-particle-wrap,
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .hero-particle-logo{opacity:0!important;visibility:hidden!important}
