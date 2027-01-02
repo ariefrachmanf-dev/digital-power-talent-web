@@ -681,7 +681,7 @@ function initHeroParticles(){
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let W=0, H=0, logoGeom=null, lastDraw=0;
   let lastPtr=null;
-  const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
+  const SPRING_K=4.0, SPRING_C=3.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
               cutEnv:0,cdx:1,cdy:0};
@@ -806,13 +806,13 @@ function initHeroParticles(){
           stir.intensity=intensity;
           const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
           const cutK=stir.cutEnv*dragK, cnx=-stir.cdy, cny=stir.cdx;
-          const followK=4.2*stir.env*dragK;
-          const pullK=2.0*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
-          const vortexK=3.2*wpx*stirNormS*dragK*stir.env;
+          const followK=3.4*stir.env*dragK;
+          const pullK=1.5*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
+          const vortexK=2.6*wpx*stirNormS*dragK*stir.env;
           const cVortexK=2.2*wpx*stirNormS*dragK*stir.env;
           const cPullK=1.6*wpx*stirNorm*dragK*stir.env;
           for(const q of points){
-            const vary=0.55+0.45*q.free;
+            const vary=0.35+0.85*q.free;
             let ax=0, ay=0;
             const px=logoX(q.hx)+q.dx, py=logoY(q.hy)+q.dy;
             const rx=px-stir.sx, ry=py-stir.sy, d2=rx*rx+ry*ry;
@@ -834,13 +834,13 @@ function initHeroParticles(){
               // celah bersih + bergeser berlawanan sepanjang iris
               // (shear), potongan tetap terseret follow di atas.
               const sd=rx*cnx+ry*cny, along=rx*stir.cdx+ry*stir.cdy;
-              const band=Math.exp(-((sd/(0.18*wpx))**2));
+              const band=Math.exp(-((sd/(0.26*wpx))**2));
               const af=Math.max(0,1-(along/(0.8*wpx))**2);
               const cf=cutK*band*af*af*vary;
               if(cf>0.002){
-                const sgn=Math.tanh(sd/(0.012*wpx));
+                const sgn=Math.tanh(sd/(0.03*wpx));
                 const vn=q.vx*cnx+q.vy*cny;
-                const rate=9*cf;
+                const rate=6.5*cf;
                 ax+=(cnx*sgn*0.85*wpx-vn*cnx)*rate;
                 ay+=(cny*sgn*0.85*wpx-vn*cny)*rate;
                 const vt=q.vx*stir.cdx+q.vy*stir.cdy;
@@ -1536,7 +1536,7 @@ function initRoomStage(){
        float glow=pow(0.5+0.5*sin(uTime*gf+aPhase*2.7),2.0);
        vCol=aCol*shade*(0.78+0.42*glow);
        vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow);
-       gl_PointSize=clamp(uSize*aDot.x*(0.92+0.20*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
+       gl_PointSize=clamp(uSize*aDot.x*(1.05+0.30*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
      void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
        if(d>0.25) discard;
@@ -1773,7 +1773,7 @@ function initRoomStage(){
      Warna hijau/merah persis sama, oklusi kedalaman tetap. */
   let camRight=[1,0,0], camUp=[0,1,0], camFwd=[0,0,-1], camMvp=null;
   let logoScreen=null; // {x,y,rx,ry} piksel viewport, dari draw()
-  const SPRING_K=5.5, SPRING_C=4.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
+  const SPRING_K=4.0, SPRING_C=3.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
               cutEnv:0,cdx:1,cdy:0};
@@ -1858,9 +1858,9 @@ function initRoomStage(){
     const pvz=(camRight[2]*stir.svx-camUp[2]*stir.svy)/pxPerWorld;
     const R=0.95*w, R2=R*R, Rc=1.1*w;
     const pos=pt.pos, vel=pt.vel, org=pt.org;
-    const followK=4.2*stir.env*dragK;
-    const pullK=2.0*w*(0.35+0.65*stir.env)*dragK*stir.env;
-    const vortexK=3.2*w*stirNormS*dragK*stir.env;
+    const followK=3.4*stir.env*dragK;
+    const pullK=1.5*w*(0.35+0.65*stir.env)*dragK*stir.env;
+    const vortexK=2.6*w*stirNormS*dragK*stir.env;
     const centerVortexK=2.2*w*stirNormS*dragK*stir.env;
     const centerPullK=1.6*w*stirNorm*dragK*stir.env;
     const accelMax=14*w, velMax=2.6*w;
@@ -1874,7 +1874,7 @@ function initRoomStage(){
           nwz=camRight[2]*(-stir.cdy)-camUp[2]*stir.cdx;
     for(let i=0;i<pt.n;i++){
       const j=i*3;
-      const vary=0.55+0.45*org[i*8+7]; // inti ikut, tepi paling bebas
+      const vary=0.35+0.85*org[i*8+7]; // inti ikut, tepi paling bebas
       let ax=0, ay=0, az=0;
       const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
       const d2=rx*rx+ry*ry+rz*rz;
@@ -1907,13 +1907,13 @@ function initRoomStage(){
         // envelope iris meluruh dan spring menyatukan lagi.
         const sd=rx*nwx+ry*nwy+rz*nwz;
         const along=rx*dwx+ry*dwy+rz*dwz;
-        const band=Math.exp(-((sd/(0.18*w))**2));
+        const band=Math.exp(-((sd/(0.26*w))**2));
         const af=Math.max(0,1-(along/(0.8*w))**2);
         const cf=cutK*band*af*af*vary;
         if(cf>0.002){
-          const sgn=Math.tanh(sd/(0.012*w));
+          const sgn=Math.tanh(sd/(0.03*w));
           const vn=vel[j]*nwx+vel[j+1]*nwy+vel[j+2]*nwz;
-          const rate=9*cf;
+          const rate=6.5*cf;
           ax+=(nwx*sgn*0.85*w-vn*nwx)*rate;
           ay+=(nwy*sgn*0.85*w-vn*nwy)*rate;
           az+=(nwz*sgn*0.85*w-vn*nwz)*rate;
@@ -1963,7 +1963,7 @@ function initRoomStage(){
   window.__dptStir={get intensity(){return stir.intensity;},
     get active(){return stir.active;},
     get cut(){return stir.cutEnv;},
-    params:{followK:4.2,pullK:2.0,vortexK:3.2,centerVortexK:2.2,
+    params:{followK:3.4,pullK:1.5,vortexK:2.6,centerVortexK:2.2,
       centerPullK:1.6,radiusW:0.95,dispCapW:0.62,velCapW:2.6,
       springK:SPRING_K,springC:SPRING_C,dragFactor:0.6}};
 
