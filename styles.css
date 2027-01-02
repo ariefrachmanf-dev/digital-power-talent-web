@@ -2220,3 +2220,13 @@ html[data-theme="dark"] .msg.user{color:#fff}
 .loader-enter:focus-visible,.site-header .btn-header:focus-visible,
 .chat-fab:focus-visible,.chat-form .btn:focus-visible{
   outline:2px solid rgba(94,234,190,.8)!important;outline-offset:3px}
+
+/* ===== loading senada dashboard utama: malam danau hijau ===== */
+#loader{background:linear-gradient(180deg,#02150d 0%,#04301f 38%,#065f3a 62%,#032216 100%)!important}
+.loader-dawn{background:radial-gradient(ellipse 90% 55% at 50% 68%,rgba(94,234,190,.28),transparent 65%)!important}
+.loader-glow{background:radial-gradient(circle at 62% 38%,rgba(30,209,107,.22),transparent 55%),radial-gradient(circle at 38% 45%,rgba(255,81,71,.10),transparent 50%)!important}
+.loader-brand{color:#fff!important;letter-spacing:.14em}
+.loader-tag{color:rgba(220,255,238,.78)!important}
+.loader-bar{background:rgba(255,255,255,.16)!important}
+.loader-bar span,#loaderFill{background:linear-gradient(90deg,#1ed16b,#5eeabe,#ff5147)!important}
+.loader-spread{color:rgba(220,255,238,.72)!important}
