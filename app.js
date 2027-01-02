@@ -2644,9 +2644,9 @@ function initRoomStage(){
   // target tidak boleh lari jauh di depan posisi kamera sekarang
   // (maks ~16 derajat) supaya sesudah scroll berhenti putaran
   // tidak meluncur kebablasan. Drag/panah memakai batas longgar.
-  const WHEEL_FACTOR=0.00013;     // putaran per px: notch 100px ~2,6 derajat
-  const WHEEL_EVENT_MAX_PX=110;    // maks ~2,9 derajat per event
-  const WHEEL_LEAD_MAX=0.035;      // target maks ~7,6 derajat di depan kamera
+  const WHEEL_FACTOR=0.00022;     // putaran per px: notch 100px ~2,6 derajat
+  const WHEEL_EVENT_MAX_PX=170;    // maks ~2,9 derajat per event
+  const WHEEL_LEAD_MAX=0.055;      // target maks ~7,6 derajat di depan kamera
   const orbitBy=(d,leadMax=Infinity)=>{
     if(reduced) return;
     lastOrbitInputAt=performance.now();
@@ -2666,8 +2666,8 @@ function initRoomStage(){
   };
   window.__dptOrbitTuning={wheelFactor:WHEEL_FACTOR,
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
-    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.06*360,
-    dragMaxDegPerSec:0.10*360,keyboardDegPerPress:18};
+    degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.085*360,
+    dragMaxDegPerSec:0.13*360,keyboardDegPerPress:18};
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
     e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
@@ -2750,8 +2750,8 @@ function initRoomStage(){
     // Servo lunak: semua batas tanh/damping eksponensial dan
     // integrasi substep, jadi akselerasi mengalir kontinu
     // seperti air, tanpa sudut piecewise clamp yang terasa kaku.
-    const maxVel=dragX!==null?0.10:0.06;
-    const maxAcc=dragX!==null?0.22:0.14;
+    const maxVel=dragX!==null?0.13:0.085;
+    const maxAcc=dragX!==null?0.28:0.20;
     const sub=Math.max(1,Math.min(6,Math.ceil(dt/(1/120)))), h=dt/sub;
     for(let sIdx=0;sIdx<sub;sIdx++){
       const err=target-current;
