@@ -2265,19 +2265,7 @@ html[data-theme="dark"] .msg.user{color:#fff}
 
 /* ===== portal masuk ke dashboard utama ===== */
 #loader.welcoming{animation:portalZoom 1.05s cubic-bezier(.7,0,.2,1) both}
-@keyframes portalZoom{0%{opacity:1;transform:scale(1);filter:blur(0)}
-  55%{opacity:1;transform:scale(1.35);filter:blur(2px)}
-  100%{opacity:0;transform:scale(2.6);filter:blur(14px)}}
-#loader.welcoming::after{content:"";position:absolute;left:50%;top:50%;width:40vmin;height:40vmin;
-  margin:-20vmin 0 0 -20vmin;border-radius:50%;pointer-events:none;
-  border:2px solid rgba(94,234,190,.85);
-  box-shadow:0 0 60px rgba(94,234,190,.55),inset 0 0 60px rgba(94,234,190,.35);
-  animation:portalRing 1.05s cubic-bezier(.7,0,.2,1) both}
-@keyframes portalRing{0%{transform:scale(.25);opacity:0}35%{opacity:1}
-  100%{transform:scale(4.2);opacity:0}}
 body.entered #world,body.entered canvas{animation:portalArrive 1.2s cubic-bezier(.22,1,.36,1) both}
-@keyframes portalArrive{from{transform:scale(1.18);filter:blur(8px) brightness(1.25)}
-  to{transform:scale(1);filter:none}}
 @media(prefers-reduced-motion:reduce){
   #loader.welcoming,body.entered #world{animation:none!important}}
 
@@ -2285,33 +2273,12 @@ body.entered #world,body.entered canvas{animation:portalArrive 1.2s cubic-bezier
 .cursor-trail{z-index:999!important}
 
 /* ===== portal gelombang dreamy: garis vektor lingkaran hijau ===== */
-#loader.welcoming::after{
-  border:none!important;box-shadow:none!important;
-  background:
-    repeating-radial-gradient(circle,transparent 0 34px,rgba(94,234,190,.55) 35px 36px,transparent 37px 68px);
-  -webkit-mask-image:radial-gradient(circle,#000 0%,transparent 72%);
-  mask-image:radial-gradient(circle,#000 0%,transparent 72%);
-  filter:blur(1.5px) drop-shadow(0 0 18px rgba(94,234,190,.65));
-  animation:portalWave 1.15s cubic-bezier(.6,0,.2,1) both!important}
-@keyframes portalWave{0%{transform:scale(.2) rotate(0deg);opacity:0}
-  30%{opacity:1}100%{transform:scale(4.6) rotate(24deg);opacity:0}}
 #loader.welcoming{animation:portalZoom 1.15s cubic-bezier(.6,0,.2,1) both!important}
 
 /* ===== portal garis vektor awan dreamy ===== */
-#loader.welcoming::after{
-  background:
-    radial-gradient(ellipse 42% 30% at 32% 42%,transparent 58%,rgba(94,234,190,.65) 60%,transparent 63%),
-    radial-gradient(ellipse 48% 34% at 62% 38%,transparent 58%,rgba(150,240,205,.55) 60%,transparent 63%),
-    radial-gradient(ellipse 55% 38% at 48% 58%,transparent 58%,rgba(94,234,190,.50) 60%,transparent 63%),
-    radial-gradient(ellipse 66% 46% at 50% 50%,transparent 60%,rgba(190,242,220,.40) 62%,transparent 65%)!important;
-  filter:blur(2.5px) drop-shadow(0 0 22px rgba(94,234,190,.55))!important;
-  animation:portalCloud 1.25s cubic-bezier(.6,0,.2,1) both!important}
-@keyframes portalCloud{0%{transform:scale(.25) translateY(4%);opacity:0}
-  30%{opacity:1}100%{transform:scale(4.4) translateY(-6%);opacity:0}}
 
 /* ===== tanpa portal: masuk lembut biasa ===== */
 #loader.welcoming{animation:none!important;opacity:0;transition:opacity .7s ease}
-#loader.welcoming::after{display:none!important;content:none!important}
 body.entered #world,body.entered canvas{animation:none!important}
 
 /* ===== transisi warp ala premotio: melengkung membesar lalu larut ===== */
