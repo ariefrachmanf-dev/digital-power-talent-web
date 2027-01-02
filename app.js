@@ -823,6 +823,8 @@ function initHeroParticles(){
               ay+=(stir.svy*0.92-q.vy)*fk;
               const pull=pullK*fall*vary*(d/(d+0.18*wpx))*inv;
               ax-=rx*pull; ay-=ry*pull;
+              const burst=6.5*wpx*intensity*fall*vary*inv;
+              ax+=rx*burst; ay+=ry*burst;
               // tangensial layar (y ke bawah): searah jarum jam +
               const vk=vortexK*fall*vary*inv;
               ax+=-ry*vk; ay+=rx*vk;
@@ -1888,6 +1890,14 @@ function initRoomStage(){
         // pull: tarikan ke kursor, inti lunak anti-kolaps
         const pull=pullK*fall*vary*(d/(d+0.18*w))*inv;
         ax-=rx*pull; ay-=ry*pull; az-=rz*pull;
+        // hamburan fisika: ledakan radial dari sapuan kursor +
+        // turbulensi per butiran, massa benar-benar terhambur
+        const burst=6.5*w*intensity*fall*vary*inv;
+        ax+=rx*burst; ay+=ry*burst; az+=rz*burst;
+        const tb=2.2*w*intensity*fall*vary, ph=org[i*8];
+        ax+=Math.sin(ph*7.1+now*0.011)*tb;
+        ay+=Math.cos(ph*5.3+now*0.009)*tb*0.8;
+        az+=Math.sin(ph*6.7-now*0.010)*tb*0.6;
         // vortex mengelilingi kursor: tangensial = fwd x r
         const vk=vortexK*fall*vary*inv;
         ax+=(camFwd[1]*rz-camFwd[2]*ry)*vk;
@@ -2377,6 +2387,7 @@ function initRoomStage(){
           any=true;
           for(let a=0;a<3;a++){
             vel[j+a]+=(-springK*disp[j+a]-SPRING_C*vel[j+a])*h;
+            if(a===1) vel[j+1]-=0.10*LOGO.w*h*Math.min(1,Math.abs(disp[j+1])/(LOGO.w*0.3));
             disp[j+a]+=vel[j+a]*h;
           }
           // dinding lunak asimtotik, bukan potongan keras di batas
