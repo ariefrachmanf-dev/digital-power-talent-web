@@ -56,7 +56,7 @@ const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
 const rupiah = n => "Rp" + n.toLocaleString("id-ID");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let lang = localStorage.getItem("dpt-lang") || "id";
+let lang = "id"; try{ lang = localStorage.getItem("dpt-lang") || "id"; }catch(e){}
 const t = k => (I18N[lang] && I18N[lang][k]) || I18N.id[k] || k;
 
 function toast(msg){
@@ -69,7 +69,7 @@ function toast(msg){
 /* ================= cart ================= */
 let cart = {};
 try { const _c=JSON.parse(localStorage.getItem("dpt-cart")||"{}"); cart=(_c&&_c.v===2&&_c.items)?_c.items:{}; } catch(e){ cart = {}; }
-function saveCart(){ localStorage.setItem("dpt-cart", JSON.stringify({v:2,items:cart})); renderCartCount(); }
+function saveCart(){ try{ localStorage.setItem("dpt-cart", JSON.stringify({v:2,items:cart})); }catch(e){} renderCartCount(); }
 function cartCount(){ return Object.values(cart).reduce((a,b)=>a+b,0); }
 function renderCartCount(){
   const c = $("#cartCount"); if(!c) return;
@@ -579,9 +579,10 @@ function closeMenu(){
 }
 function applyTheme(theme){
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem("dpt-theme", theme);
+  try{ localStorage.setItem("dpt-theme", theme); }catch(e){}
 }
-applyTheme(localStorage.getItem("dpt-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+let _savedTheme=null; try{ _savedTheme=localStorage.getItem("dpt-theme"); }catch(e){}
+applyTheme(_savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 $("#themeBtn").addEventListener("click", ()=>{
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 });
@@ -589,7 +590,7 @@ function applyLang(){
   document.documentElement.lang = lang;
   $$("[data-i18n]").forEach(el=>{ el.textContent = t(el.dataset.i18n); });
   $("#langBtn").textContent = lang === "id" ? "EN" : "ID";
-  localStorage.setItem("dpt-lang", lang);
+  try{ localStorage.setItem("dpt-lang", lang); }catch(e){}
 }
 $("#langBtn").addEventListener("click", ()=>{
   lang = lang === "id" ? "en" : "id";
@@ -684,7 +685,7 @@ function initHeroParticles(){
   const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
-              cutEnv:0,cdx:1,cdy:0,cometEnv:0};
+              cutEnv:0,cdx:1,cdy:0};
   function build(img){
     const sw=220, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
@@ -937,7 +938,7 @@ function initHeroParticles(){
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       if(p.dx||p.dy||p.vx||p.vy){
-        const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
+        const springK=SPRING_K*(1-0.88*stir.intensity);
         const sub=Math.max(1,Math.min(6,Math.ceil(dtDraw/(1/120)))),
               h=dtDraw/sub;
         for(let sIdx=0;sIdx<sub;sIdx++){
@@ -1029,161 +1030,6 @@ function initHeroParticles(){
 }
 
 
-/* ============ scroll masuk ruangan 3D: satu variabel, transform/opacity saja ============ */
-let roomScrollCleanup = null;
-const ROOM_FRAMES = 92; // orbit-00..91, jarak sudut antarframe <=2,5°: swap tanpa crossfade tetap halus
-function initRoomScroll(){
-  if(roomScrollCleanup){ roomScrollCleanup(); roomScrollCleanup = null; }
-  const stage = document.querySelector(".room-stage");
-  roomProgressValue = 0;
-  if(!stage) return;
-  const buffers = [...stage.querySelectorAll(".room-frame")];
-  const clamp01 = v => Math.max(0, Math.min(1, v));
-  const src = i => `assets/ruang3d/orbit-${String(i).padStart(2,"0")}.webp`;
-  const loaded = new Array(ROOM_FRAMES).fill(false);
-  const loading = new Array(ROOM_FRAMES).fill(false);
-  let destroyed = false;
-  let current = 0, target = 0, raf = null, visible = true, last = performance.now();
-  let front = 0, shown = 0, pending = -1, wantFrame = 0;
-  // Progres preload dibaca loader: tombol Masuk menunggu frame siap
-  // (dengan batas waktu pengaman di loader agar tidak terkunci selamanya).
-  const loadState = {done:0, total:ROOM_FRAMES};
-  window.__dptRoomFrames = loadState;
-
-  /* Double-buffer anti-kelipan: frame baru dimuat+di-decode di buffer
-     belakang yang tersembunyi; buffer depan (frame lama) tetap tampil
-     utuh sampai buffer belakang benar-benar siap, lalu swap visibility
-     instan dalam satu rAF. Tidak ada crossfade, tidak ada img kosong/
-     hitam, tidak ada reset src pada frame yang sedang tampil. */
-  function showFrame(i){
-    if(destroyed || buffers.length<2 || i===shown || pending===i) return;
-    pending = i;
-    const back = buffers[1-front];
-    back.src = src(i);
-    const ready = ()=>{
-      if(destroyed || pending!==i) return;
-      if(Math.abs(i-wantFrame) > 2){ pending=-1; if(loaded[wantFrame]) showFrame(wantFrame); return; }
-      requestAnimationFrame(()=>{
-        if(destroyed || pending!==i) return;
-        back.classList.add("is-front");
-        buffers[front].classList.remove("is-front");
-        front = 1-front; shown = i; pending = -1;
-        stage.classList.add("room-render-ready");
-        if(wantFrame!==shown && loaded[wantFrame]) showFrame(wantFrame);
-      });
-    };
-    if(back.decode) back.decode().then(ready).catch(()=>{ if(back.complete && back.naturalWidth) ready(); else if(pending===i) pending=-1; });
-    else if(back.complete && back.naturalWidth) ready();
-  }
-
-  /* Preload SEMUA 92 frame sejak halaman dimuat (selama loader tampil),
-     konkurensi terbatas. Objek Image preload dilepas sesudah selesai
-     agar bitmap ter-decode tidak menumpuk di memori; yang ditahan hanya
-     cache jaringan + dua buffer tampil. */
-  const queue = [];
-  for(let i=1;i<ROOM_FRAMES;i++) queue.push(i);
-  let inFlight = 0;
-  function pump(){
-    while(!destroyed && inFlight<6 && queue.length){
-      const i = queue.shift();
-      if(loaded[i] || loading[i]) continue;
-      loading[i] = true; inFlight++;
-      const im = new Image();
-      im.decoding = "async";
-      im.onload = ()=>{
-        inFlight--; loading[i]=false; loaded[i]=true; loadState.done++;
-        if(i===wantFrame) showFrame(i);
-        pump();
-      };
-      im.onerror = ()=>{
-        inFlight--; loading[i]=false; loadState.done++;
-        pump();
-      };
-      im.src = src(i);
-    }
-  }
-  function prioritize(i){
-    if(loaded[i] || loading[i]) return;
-    const at = queue.indexOf(i);
-    if(at>0){ queue.splice(at,1); queue.unshift(i); }
-    pump();
-  }
-  // Frame awal dihitung siap hanya sesudah benar-benar termuat.
-  const markFirst = ()=>{ if(!loaded[0]){ loaded[0]=true; loadState.done++; } };
-  if(buffers[0] && buffers[0].complete && buffers[0].naturalWidth) markFirst();
-  else if(buffers[0]){ buffers[0].addEventListener("load", markFirst, {once:true});
-    buffers[0].addEventListener("error", markFirst, {once:true}); }
-  else markFirst();
-  pump();
-
-  function apply(rawP){
-    const p = rawP + .18*((rawP*rawP*(3-2*rawP)) - rawP);
-    roomProgressValue = p;
-    stage.style.setProperty("--room-progress", p.toFixed(4));
-    stage.classList.toggle("room-entered", p > .3);
-    stage.classList.toggle("room-deep", p > .72);
-    // Hanya frame target persis yang boleh tampil; bila belum siap,
-    // frame lama ditahan (tidak melompat ke frame terdekat yang
-    // menyebabkan kelipan maju-mundur).
-    wantFrame = Math.round(p*(ROOM_FRAMES-1));
-    if(wantFrame!==shown){
-      if(loaded[wantFrame]) showFrame(wantFrame);
-      else prioritize(wantFrame);
-    }
-  }
-  function readTarget(){
-    const rect = stage.getBoundingClientRect();
-    const travel = Math.max(1, rect.height - innerHeight);
-    target = clamp01(-rect.top / travel);
-  }
-  function tick(now){
-    raf = null;
-    if(destroyed || !visible || document.hidden) return;
-    const dt = Math.min(.05, Math.max(.001,(now-last)/1000)); last = now;
-    readTarget();
-    const k = 1 - Math.exp(-dt*3.2);
-    let step = (target-current)*k;
-    const maxStep = .20*dt;
-    step = Math.max(-maxStep, Math.min(maxStep, step));
-    current += step;
-    if(Math.abs(target-current) < .00035) current = target;
-    apply(current);
-    if(current !== target) raf = requestAnimationFrame(tick);
-  }
-  function requestTick(){
-    if(destroyed || raf || !visible || document.hidden) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
-  }
-  readTarget(); current = reduced ? 0 : target;
-  apply(reduced ? 0 : current);
-  if(reduced){
-    prioritize(46);
-    const iv = setInterval(()=>{ if(loaded[46]){ wantFrame=46; showFrame(46); clearInterval(iv); } }, 200);
-    setTimeout(()=>clearInterval(iv), 6000);
-    roomScrollCleanup = ()=>{ destroyed=true; clearInterval(iv); roomProgressValue=0; };
-    return;
-  }
-  const io = new IntersectionObserver(en=>{
-    visible = en[0].isIntersecting;
-    if(visible) requestTick();
-  }, {threshold:0});
-  io.observe(stage);
-  addEventListener("scroll", requestTick, {passive:true});
-  addEventListener("resize", requestTick);
-  document.addEventListener("visibilitychange", requestTick);
-  requestTick();
-  roomScrollCleanup = ()=>{
-    destroyed = true; io.disconnect();
-    if(raf) cancelAnimationFrame(raf);
-    removeEventListener("scroll", requestTick);
-    removeEventListener("resize", requestTick);
-    document.removeEventListener("visibilitychange", requestTick);
-    roomProgressValue = 0;
-  };
-}
-
-
 /* ============ drone danau: logo partikel di tanjung, kamera drone orbit ============
    Skenario Arief: ia di tepi danau mengendarai drone; kamera drone
    mengelilingi logo partikel tD yang berdiri diam di tanjung kecil
@@ -1202,7 +1048,7 @@ let roomStageStarted=false;
 function initRoomStage(){
   if(roomStageStarted) return; roomStageStarted=true;
   const stage = document.querySelector(".room-stage");
-  if(!stage){ if(heroParticleCleanup){heroParticleCleanup();heroParticleCleanup=null;} if(roomScrollCleanup){roomScrollCleanup();roomScrollCleanup=null;} return; }
+  if(!stage){ if(heroParticleCleanup){heroParticleCleanup();heroParticleCleanup=null;} return; }
   if(roomGLCleanup){ roomGLCleanup(); roomGLCleanup = null; }
   const canvas = stage.querySelector(".room-gl");
   let gl = null;
@@ -1525,7 +1371,7 @@ function initRoomStage(){
      kelap-kelip), massa terasa menyatu. */
   const ptProg = program(
     `attribute vec3 aPos; attribute vec3 aCol; attribute vec2 aDot;
-     attribute float aPhase; attribute float aGlow;
+     attribute float aPhase;
      uniform mat4 uMVP; uniform float uSize; uniform float uH;
      uniform float uCamDist; uniform float uTime;
      varying vec3 vCol; varying float vAlpha;
@@ -1537,8 +1383,8 @@ function initRoomStage(){
        float shade=clamp(1.06-rel*0.85,0.30,1.14);
        float gf=0.55+fract(aPhase*0.371)*1.05;
        float glow=pow(0.5+0.5*sin(uTime*gf+aPhase*2.7),2.0);
-       vCol=mix(aCol*shade*(0.78+0.42*glow),vec3(1.0,0.99,0.97),clamp(aGlow,0.0,1.0)*0.38);
-       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow+0.35*clamp(aGlow,0.0,1.0));
+       vCol=aCol*shade*(0.78+0.42*glow);
+       vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow);
        gl_PointSize=clamp(uSize*aDot.x*(1.05+0.30*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
      void main(){ vec2 c=gl_PointCoord-0.5; float d=dot(c,c);
@@ -1736,247 +1582,12 @@ function initRoomStage(){
       aCol:gl.getAttribLocation(ptProg,"aCol"),
       aDot:gl.getAttribLocation(ptProg,"aDot"),
       aPhase:gl.getAttribLocation(ptProg,"aPhase"),
-      aGlow:gl.getAttribLocation(ptProg,"aGlow"),
       uTime:gl.getUniformLocation(ptProg,"uTime"),
       uMVP:gl.getUniformLocation(ptProg,"uMVP"),
       uSize:gl.getUniformLocation(ptProg,"uSize"),
       uCamDist:gl.getUniformLocation(ptProg,"uCamDist"),
       uH:gl.getUniformLocation(ptProg,"uH")}
   };
-  /* ---- Cursor wake ala Emotion Agency (versi original DPT) ----
-     Jejak kursor membengkokkan gambar adegan di belakangnya,
-     memisahkan warna RGB di tepi gelombang, dan lapisan ASCII
-     muncul menembus di dalam jejak. Medan kecepatan satu pass
-     (ping-pong tekstur resolusi seperempat, RGBA8 terenkode),
-     adegan dirender ke framebuffer lalu dikomposit dengan
-     distorsi. Gagal FBO = render langsung seperti semula. */
-  const wakeOn = false; // efek kursor dihapus atas permintaan Arief
-  let wakeOK=false, wakeW=0, wakeH=0, fieldW=0, fieldH=0, fieldIdx=0;
-  let sceneTex=null, sceneFBO=null, sceneDepth=null;
-  const fieldTex=[null,null], fieldFBO=[null,null];
-  const wakeSplats=[]; let wakeLast=null, wakeLastDraw=performance.now();
-  let wakeTarget=null, wakeSmooth=null, wakeVel={x:0,y:0};
-  const wakeFieldProg = wakeOn ? program(
-    `attribute vec2 aPos; varying vec2 vUv;
-     void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`,
-    `precision highp float; varying vec2 vUv;
-     uniform sampler2D uField; uniform float uDt; uniform float uAsp;
-     uniform vec4 uSplat[8];
-     void main(){
-       vec4 prev=texture2D(uField,vUv);
-       vec2 vel=(prev.rg*2.0-1.0)*3.0;
-       vec2 advUv=vUv-vel*uDt*0.10;
-       vec4 adv=texture2D(uField,advUv);
-       vel=(adv.rg*2.0-1.0)*3.0;
-       float energy=adv.b;
-       float decay=exp(-uDt*0.95);
-       vel*=decay; energy*=exp(-uDt*0.80);
-       for(int i=0;i<8;i++){
-          vec4 s=uSplat[i];
-         vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
-         float g=exp(-dot(d,d)/0.0016);
-         vel+=s.zw*g*0.9;
-         energy+=g*(0.020+min(1.0,length(s.zw)*0.30));
-       }
-       vel=mix((prev.rg*2.0-1.0)*3.0,vel,0.45);
-       energy=mix(prev.b,energy,0.40);
-       float vl=length(vel);
-       if(vl>3.0) vel*=3.0/vl;
-       energy=clamp(energy,0.0,1.0);
-       gl_FragColor=vec4(vel/6.0+0.5,energy,1.0);
-     }`) : null;
-  const wakeCompProg = wakeOn ? program(
-    `attribute vec2 aPos; varying vec2 vUv;
-     void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`,
-    `precision highp float; varying vec2 vUv;
-     uniform sampler2D uScene; uniform sampler2D uField;
-     uniform vec2 uRes; uniform float uTime;
-     float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-     void main(){
-       vec4 f=texture2D(uField,vUv);
-       vec2 vel=(f.rg*2.0-1.0)*3.0;
-       float energy=f.b;
-       vec2 offset=vel*0.0012;
-       vec2 uv=vUv-offset;
-       vec2 dir=vel/max(length(vel),0.001);
-       float ca=0.0;
-       vec3 col;
-       col.r=texture2D(uScene,uv+dir*ca).r;
-       col.g=texture2D(uScene,uv+dir*ca*0.25).g;
-       col.b=texture2D(uScene,uv-dir*ca).b;
-       // Lapisan ASCII hanya di dalam jejak gelombang.
-       vec2 px=vUv*uRes;
-       float cell=8.0;
-       vec2 cid=floor(px/cell);
-       vec2 cf=fract(px/cell);
-       float h=hash(cid);
-       float lum=dot(col,vec3(0.299,0.587,0.114));
-       float glyph=0.0;
-       if(h<0.25) glyph=step(abs(cf.x-cf.y),0.14);              // garis miring
-       else if(h<0.5) glyph=step(abs(cf.x+cf.y-1.0),0.14);      // miring balik
-       else if(h<0.75) glyph=max(step(abs(cf.x-0.5),0.09),
-                                 step(abs(cf.y-0.5),0.09));     // silang
-       else glyph=step(length(cf-0.5),0.20);                    // titik
-       float mask=smoothstep(0.25,0.75,energy)*step(0.45,h+lum*0.6);
-       vec3 asciiCol=mix(vec3(0.55,1.0,0.78),vec3(1.0),lum);
-       col=mix(col,asciiCol,glyph*mask*0.0);
-       float glowE=energy*energy*(3.0-2.0*energy);
-       col+=glowE*vec3(0.022,0.075,0.048);
-       gl_FragColor=vec4(col,1.0);
-     }`) : null;
-  const WAKE_LOC = wakeOn ? {
-    field:{aPos:gl.getAttribLocation(wakeFieldProg,"aPos"),
-      uField:gl.getUniformLocation(wakeFieldProg,"uField"),
-      uDt:gl.getUniformLocation(wakeFieldProg,"uDt"),
-      uAsp:gl.getUniformLocation(wakeFieldProg,"uAsp"),
-      uSplat:gl.getUniformLocation(wakeFieldProg,"uSplat[0]")},
-    comp:{aPos:gl.getAttribLocation(wakeCompProg,"aPos"),
-      uScene:gl.getUniformLocation(wakeCompProg,"uScene"),
-      uField:gl.getUniformLocation(wakeCompProg,"uField"),
-      uRes:gl.getUniformLocation(wakeCompProg,"uRes"),
-      uTime:gl.getUniformLocation(wakeCompProg,"uTime")}
-  } : null;
-  function wakeMakeTex(w,h){
-    const t=gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D,t);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    return t;
-  }
-  function wakeResize(){
-    if(!wakeOn) return;
-    if(wakeW===canvas.width && wakeH===canvas.height && wakeOK) return;
-    wakeW=canvas.width; wakeH=canvas.height;
-    fieldW=Math.max(200,Math.min(640,Math.round(wakeW/3)));
-    fieldH=Math.max(150,Math.min(480,Math.round(wakeH/3)));
-    try{
-      if(sceneTex) gl.deleteTexture(sceneTex);
-      if(sceneDepth) gl.deleteRenderbuffer(sceneDepth);
-      if(sceneFBO) gl.deleteFramebuffer(sceneFBO);
-      sceneTex=wakeMakeTex(wakeW,wakeH);
-      sceneDepth=gl.createRenderbuffer();
-      gl.bindRenderbuffer(gl.RENDERBUFFER,sceneDepth);
-      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,wakeW,wakeH);
-      sceneFBO=gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFBO);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,sceneTex,0);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,
-        gl.RENDERBUFFER,sceneDepth);
-      wakeOK=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
-      for(let i=0;i<2;i++){
-        if(fieldTex[i]) gl.deleteTexture(fieldTex[i]);
-        if(fieldFBO[i]) gl.deleteFramebuffer(fieldFBO[i]);
-        fieldTex[i]=wakeMakeTex(fieldW,fieldH);
-        fieldFBO[i]=gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER,fieldFBO[i]);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,
-          gl.TEXTURE_2D,fieldTex[i],0);
-        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
-          wakeOK=false;
-        gl.clearColor(0.5,0.5,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-      gl.bindTexture(gl.TEXTURE_2D,null);
-    }catch(e){ wakeOK=false; gl.bindFramebuffer(gl.FRAMEBUFFER,null); }
-    window.__dptWake={enabled:wakeOn,ok:wakeOK,field:[fieldW,fieldH]};
-  }
-  function wakeSplat(e){
-    if(!wakeOn || e.pointerType==="touch") return;
-    const now=performance.now();
-    const x=e.clientX/Math.max(1,innerWidth);
-    const y=1-e.clientY/Math.max(1,innerHeight);
-    if(wakeLast){
-      const dt=Math.max(4,now-wakeLast.t)/1000;
-      let vx=(x-wakeLast.x)/dt, vy=(y-wakeLast.y)/dt;
-      const sp=Math.hypot(vx,vy);
-      const cap=Math.min(1,2.6/Math.max(sp,0.001));
-      vx*=cap; vy*=cap;
-      // Kecepatan dihaluskan agar jejak tidak menyentak per event.
-      const a=1-Math.exp(-dt*14);
-      wakeVel.x+=(vx-wakeVel.x)*a;
-      wakeVel.y+=(vy-wakeVel.y)*a;
-    }
-    wakeTarget={x,y};
-    if(!wakeSmooth) wakeSmooth={x,y};
-    wakeLast={x,y,t:now};
-  }
-  function wakeUpdateField(dt){
-    if(!wakeOK) return;
-    const src=fieldIdx, dst=1-fieldIdx;
-    gl.bindFramebuffer(gl.FRAMEBUFFER,fieldFBO[dst]);
-    gl.viewport(0,0,fieldW,fieldH);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.useProgram(wakeFieldProg);
-    const L=WAKE_LOC.field;
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D,fieldTex[src]);
-    gl.uniform1i(L.uField,0);
-    gl.uniform1f(L.uDt,Math.min(0.05,Math.max(0.001,dt)));
-    gl.uniform1f(L.uAsp,fieldW/Math.max(1,fieldH));
-    // Posisi jejak mengejar kursor dengan redaman eksponensial
-    // per frame dan mengisi segmen di antaranya, jadi gerakan
-    // mengalir mulus walau event pointer datang tidak merata.
-    if(wakeTarget&&wakeSmooth){
-      const k=1-Math.exp(-Math.min(0.05,dt)*20);
-      const nx=wakeSmooth.x+(wakeTarget.x-wakeSmooth.x)*k;
-      const ny=wakeSmooth.y+(wakeTarget.y-wakeSmooth.y)*k;
-      const dist=Math.hypot(nx-wakeSmooth.x,ny-wakeSmooth.y);
-      const steps=Math.max(1,Math.min(8,Math.ceil(dist/0.012)));
-      if(dist>0.00015){
-        for(let s=1;s<=steps;s++){
-          wakeSplats.push(wakeSmooth.x+(nx-wakeSmooth.x)*s/steps,
-                          wakeSmooth.y+(ny-wakeSmooth.y)*s/steps,
-                          wakeVel.x,wakeVel.y);
-        }
-        while(wakeSplats.length>32) wakeSplats.splice(0,4);
-      }
-      if(dist<=0.00015){
-        wakeSplats.push(nx,ny,wakeVel.x*0.35,wakeVel.y*0.35);
-        while(wakeSplats.length>32) wakeSplats.splice(0,4);
-      }
-      wakeSmooth={x:nx,y:ny};
-      const vd=Math.exp(-dt*1.5);
-      wakeVel.x*=vd; wakeVel.y*=vd;
-    }
-    const count=Math.min(8,wakeSplats.length/4);
-    const arr=new Float32Array(32);
-    arr.set(wakeSplats.slice(0,count*4));
-    wakeSplats.length=0;
-    gl.uniform4fv(L.uSplat,arr);
-    gl.enableVertexAttribArray(L.aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
-    gl.vertexAttribPointer(L.aPos,2,gl.FLOAT,false,0,0);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.disableVertexAttribArray(L.aPos);
-    fieldIdx=dst;
-  }
-  function wakeComposite(nowS){
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    gl.viewport(0,0,canvas.width,canvas.height);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.useProgram(wakeCompProg);
-    const L=WAKE_LOC.comp;
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D,sceneTex);
-    gl.uniform1i(L.uScene,0);
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D,fieldTex[fieldIdx]);
-    gl.uniform1i(L.uField,1);
-    gl.uniform2f(L.uRes,canvas.width,canvas.height);
-    gl.uniform1f(L.uTime,nowS);
-    gl.enableVertexAttribArray(L.aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER,bgBuf);
-    gl.vertexAttribPointer(L.aPos,2,gl.FLOAT,false,0,0);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.disableVertexAttribArray(L.aPos);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D,null);
-  }
-
   // Scratch per frame yang dipakai ulang (tanpa alokasi/GC):
   const mvpScratch=new Float32Array(16), perspScratch=new Float32Array(16),
         lookScratch=new Float32Array(16), ducksScratch=new Float32Array(12),
@@ -2014,7 +1625,7 @@ function initRoomStage(){
   const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
-              cutEnv:0,cdx:1,cdy:0,cometEnv:0};
+              cutEnv:0,cdx:1,cdy:0};
   let lastPointer=null;
   function queuePointerImpulse(e){
     if(reduced||!pt||!logoScreen) { lastPointer=null; stir.active=false; return; }
@@ -2023,7 +1634,7 @@ function initRoomStage(){
     const x=e.clientX, y=e.clientY, now=performance.now();
     const mx=x-logoScreen.x, my=y-logoScreen.y;
     const nd=(mx/(logoScreen.rx*1.9))**2+(my/(logoScreen.ry*1.9))**2;
-    stir.far=nd>1; // kursor jauh: massa partikel tetap mengejar (comet)
+    if(nd>1){ lastPointer=null; stir.lastMove=Math.min(stir.lastMove,performance.now()-50); return; }
     if(lastPointer&&lastPointer.id===e.pointerId){
       const dt=(now-lastPointer.t)/1000;
       if(dt>0.004&&dt<0.12){
@@ -2074,10 +1685,7 @@ function initRoomStage(){
     const stirNorm=Math.abs(stirNormS);
     const envTarget=idle?0:Math.max(speedNorm,stirNorm);
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
-    const cometTarget=0; // massa kedua pengikut kursor dihapus atas permintaan Arief
-    stir.cometEnv=dampF(stir.cometEnv,cometTarget,
-                        cometTarget>stir.cometEnv?2.1:1.15,dt);
-    if(stir.env<0.004&&stir.cometEnv<0.004){ stir.active=false; return; }
+    if(stir.env<0.004){ stir.active=false; return; }
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
     stir.intensity=intensity;
@@ -2119,18 +1727,6 @@ function initRoomStage(){
       let ax=0, ay=0, az=0;
       const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
       const d2=rx*rx+ry*ry+rz*rz;
-      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.60){
-        // Comet: sebagian massa mengejar kursor ke mana pun ia
-        // pergi, membentuk ekor memanjang; sisanya menjaga glyph.
-        const ox=Math.sin(org[i*8])*0.20*w, oy=Math.cos(org[i*8+1])*0.15*w;
-        const tx=px+camRight[0]*ox+camUp[0]*oy;
-        const ty=py+camRight[1]*ox+camUp[1]*oy;
-        const tz=pz+camRight[2]*ox+camUp[2]*oy;
-        const ck=3.1*stir.cometEnv*dragK;
-        ax+=(tx-pos[j])*ck+(pvx-vel[j])*2.6*stir.cometEnv;
-        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*2.6*stir.cometEnv;
-        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*2.6*stir.cometEnv;
-      }
       if(d2<R2){
         const fall0=1-d2/R2, fall=fall0*fall0;
         const d=Math.sqrt(d2)||1e-6, inv=1/d;
@@ -2579,12 +2175,10 @@ function initRoomStage(){
          org:new Float32Array(org),
          pos:new Float32Array(home),
          disp:new Float32Array(n*3), vel:new Float32Array(n*3),
-         glow:new Float32Array(n),
          col:new Float32Array(col),
          dot:new Float32Array(dot),
          posBuf:gl.createBuffer(), colBuf:gl.createBuffer(),
-         dotBuf:gl.createBuffer(), phaseBuf:gl.createBuffer(),
-         glowBuf:gl.createBuffer() };
+         dotBuf:gl.createBuffer(), phaseBuf:gl.createBuffer() };
     // Bukti terukur untuk verifikasi: hanya 2 warna, 0 campuran.
     window.__dptLogoParticles={n,green:greenCount,red:redCount,mixed:0,
       uniqueColors:2,ratio:LOGO.ratio,width:LOGO.w,height:LOGO.h,
@@ -2598,8 +2192,6 @@ function initRoomStage(){
     gl.bufferData(gl.ARRAY_BUFFER,pt.dot,gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
     gl.bufferData(gl.ARRAY_BUFFER,pt.phase,gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER,pt.glowBuf);
-    gl.bufferData(gl.ARRAY_BUFFER,pt.glow,gl.DYNAMIC_DRAW);
   }
 
   function resize(force){
@@ -2624,7 +2216,6 @@ function initRoomStage(){
     const w=Math.max(2,Math.round(r.width*dpr)), h=Math.max(2,Math.round(innerHeight*dpr));
     if(canvas.width!==w||canvas.height!==h){ canvas.width=w; canvas.height=h; }
     gl.viewport(0,0,canvas.width,canvas.height);
-    wakeResize();
   }
 
   /* Debu logo hidup mandiri: napas, melayang di udara, aliran
@@ -2642,10 +2233,10 @@ function initRoomStage(){
       applyStirField(h,now);
       if(pt.dispActive||stir.intensity>0){
         pt.dispActive=true;
-        const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
+        const springK=SPRING_K*(1-0.88*stir.intensity);
         const disp=pt.disp, vel=pt.vel,
-              dmax=LOGO.w*(0.95+3.4*stir.cometEnv),
-              dsoft=LOGO.w*(0.65+2.7*stir.cometEnv);
+              dmax=LOGO.w*0.95,
+              dsoft=LOGO.w*0.65;
         let any=false;
         for(let i=0;i<pt.n;i++){ const j=i*3;
           if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
@@ -2741,20 +2332,12 @@ function initRoomStage(){
       // lebar logo agar massa tidak meledak hilang
       const disp=pt.disp;
       pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
-      pt.glow[i]=Math.min(1,Math.hypot(disp[j],disp[j+1],disp[j+2])/(LOGO.w*0.85));
     }
   }
 
 
   function draw(){
     resize();
-    const wakeDt=(performance.now()-wakeLastDraw)/1000;
-    wakeLastDraw=performance.now();
-    if(wakeOK){
-      wakeUpdateField(wakeDt);
-      gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFBO);
-      gl.viewport(0,0,canvas.width,canvas.height);
-    }
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2;
     const shot=shotAt(current);
@@ -2887,10 +2470,9 @@ function initRoomStage(){
       gl.uniform1f(P.uCamDist,dist);
       gl.uniform1f(P.uH,canvas.height);
       gl.uniform1f(P.uTime,nowS);
-      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot, pPhase=P.aPhase, pGlow=P.aGlow;
+      const pPos=P.aPos, pCol=P.aCol, pDot=P.aDot, pPhase=P.aPhase;
       gl.enableVertexAttribArray(pPos); gl.enableVertexAttribArray(pCol);
       gl.enableVertexAttribArray(pDot); gl.enableVertexAttribArray(pPhase);
-      if(pGlow>=0) gl.enableVertexAttribArray(pGlow);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.posBuf);
       // bufferSubData: alokasi GPU sekali di buildParticles,
       // per frame hanya isi yang diperbarui
@@ -2902,9 +2484,6 @@ function initRoomStage(){
       gl.vertexAttribPointer(pDot,2,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,pt.phaseBuf);
       gl.vertexAttribPointer(pPhase,1,gl.FLOAT,false,0,0);
-      if(pGlow>=0){ gl.bindBuffer(gl.ARRAY_BUFFER,pt.glowBuf);
-        gl.bufferSubData(gl.ARRAY_BUFFER,0,pt.glow);
-        gl.vertexAttribPointer(pGlow,1,gl.FLOAT,false,0,0); }
       // OKLUSI BENAR: depth test + depth write menyala, jadi titik
       // terdekat kamera menutupi yang jauh apa pun urutan gambarnya.
       // (Dulu depthMask(false): semua lapis tercampur alpha dan sisi
@@ -2918,9 +2497,7 @@ function initRoomStage(){
       gl.disable(gl.BLEND);
       gl.disableVertexAttribArray(pPos); gl.disableVertexAttribArray(pCol);
       gl.disableVertexAttribArray(pDot); gl.disableVertexAttribArray(pPhase);
-      if(pGlow>=0) gl.disableVertexAttribArray(pGlow);
     }
-    if(wakeOK) wakeComposite(nowS);
   }
 
   let lastStageP=null;
@@ -2974,7 +2551,6 @@ function initRoomStage(){
     stage.setPointerCapture&&e.pointerId!==undefined&&stage.setPointerCapture(e.pointerId);
   });
   addEventListener("pointermove",e=>{
-    wakeSplat(e);
     if(e.pointerType!=="touch"||e.buttons) queuePointerImpulse(e);
   },{passive:true});
   stage.addEventListener("pointermove",e=>{
@@ -3208,6 +2784,5 @@ addEventListener("hashchange", render);
 
 
 
-/* Efek kursor: cursor wake WebGL di initRoomStage (distorsi +
-   RGB split + ASCII) dan massa partikel comet mengejar kursor,
-   menggantikan asap lama. */
+/* Tanpa efek kursor (keputusan Arief 2 Jan 2027): logo partikel
+   bisa diacak sapuan kursor dekat logo, lalu menyatu kembali. */
