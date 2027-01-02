@@ -2048,7 +2048,7 @@ function initRoomStage(){
     const stirNorm=Math.abs(stirNormS);
     const envTarget=idle?0:Math.max(speedNorm,stirNorm)*0.5;
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
-    const cometTarget=idle?0:Math.max(speedNorm,Math.min(1,speed/420));
+    const cometTarget=0; // massa kedua pengikut kursor dihapus atas permintaan Arief
     stir.cometEnv=dampF(stir.cometEnv,cometTarget,
                         cometTarget>stir.cometEnv?2.1:1.15,dt);
     if(stir.env<0.004&&stir.cometEnv<0.004){ stir.active=false; return; }
