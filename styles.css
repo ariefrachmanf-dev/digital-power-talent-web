@@ -2493,3 +2493,17 @@ body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .hero-particl
    seperti zoom menembus cincin. */
 body.fly-explore .panel{visibility:visible!important;opacity:1!important;pointer-events:none!important}
 body.fly-back .panel{pointer-events:none!important}
+
+/* Whitebox fix 2027-01-03: header dashboard terang senada,
+   statistik tidak tumpang tindih, tombol X dimensi hilang. */
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .site-header{
+  background:rgba(251,255,252,.88)!important;color:#06231a!important;
+  backdrop-filter:blur(14px)!important;border-bottom:1px solid rgba(21,150,95,.18)!important;
+}
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .site-header .brand,
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .site-header .main-nav a,
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .site-header .icon-btn{color:#06231a!important;text-shadow:none!important}
+body.dimension-explore .panel-close{display:none!important}
+body.dimension-explore .dimension-horizon .stats{display:grid!important;grid-template-columns:repeat(2,1fr);gap:28px 48px}
+body.dimension-explore .stat{min-width:0}
+@media(max-width:760px){body.dimension-explore .dimension-horizon .stats{grid-template-columns:1fr 1fr;gap:20px}}

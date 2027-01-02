@@ -2739,7 +2739,7 @@ function initRoomStage(){
     else if(portalPanel){
       const pt=flyReverse?1-flyT:flyT;
       const pr=pt<=0.25?pt/0.25*18:18+Math.pow((pt-0.25)/0.75,1.7)*140;
-      portalPanel.style.clipPath=pr>0&&pr<155?`circle(${pr}% at 61.8% 42%)`:"";
+      portalPanel.style.clipPath=pr>0&&pr<155?`circle(${pr}% at 50% 50%)`:"";
       portalPanel.style.filter=pt>0&&pt<1?`blur(${Math.max(0,(0.75-pt))*18}px) brightness(${1.25-pt*0.25})`:"";
     }
     const vig=document.querySelector(".portal-vignette");
