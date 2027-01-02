@@ -2435,3 +2435,25 @@ body.dimension-explore .giant-wordmark{
   body.dimension-explore .how-grid{grid-template-columns:1fr}
   body.dimension-explore .epromo-cards .door-card{min-height:0}
 }
+/* Tiga kartu senada: satu bahasa hijau danau, merah hanya
+   aksen cincin planet dan lentera, bukan di kartu. */
+body.dimension-explore .epromo-cards .door-card,
+body.dimension-explore .epromo-cards .door-3{
+  background:linear-gradient(180deg,rgba(94,234,190,.13),rgba(6,24,18,.74) 58%);
+  border-color:rgba(94,234,190,.24);
+}
+body.dimension-explore .epromo-cards .door-card:hover,
+body.dimension-explore .epromo-cards .door-3:hover{
+  border-color:rgba(94,234,190,.55);
+  box-shadow:0 30px 70px rgba(0,0,0,.5),0 0 42px rgba(94,234,190,.16);
+}
+body.dimension-explore .epromo-cards .door-num{color:#5eeabe}
+body.dimension-explore .epromo-cards .door-icon svg,
+body.dimension-explore .epromo-cards .door-2 .door-icon svg{stroke:#5eeabe}
+body.dimension-explore .epromo-cards .door-icon{
+  width:92px;height:92px;margin:18px auto 8px;border-radius:50%;
+  align-items:center;
+  background:radial-gradient(circle,rgba(94,234,190,.16),transparent 68%);
+  border:1px solid rgba(94,234,190,.22);
+}
+body.dimension-explore .epromo-cards .door-cta{color:#5eeabe}
