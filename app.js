@@ -1755,6 +1755,7 @@ function initRoomStage(){
   let sceneTex=null, sceneFBO=null, sceneDepth=null;
   const fieldTex=[null,null], fieldFBO=[null,null];
   const wakeSplats=[]; let wakeLast=null, wakeLastDraw=performance.now();
+  let wakeTarget=null, wakeSmooth=null, wakeVel={x:0,y:0};
   const wakeFieldProg = wakeOn ? program(
     `attribute vec2 aPos; varying vec2 vUv;
      void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.0,1.0); }`,
@@ -1764,12 +1765,12 @@ function initRoomStage(){
      void main(){
        vec4 prev=texture2D(uField,vUv);
        vec2 vel=(prev.rg*2.0-1.0)*3.0;
-       vec2 advUv=vUv-vel*uDt*0.16;
+       vec2 advUv=vUv-vel*uDt*0.10;
        vec4 adv=texture2D(uField,advUv);
        vel=(adv.rg*2.0-1.0)*3.0;
        float energy=adv.b;
-       float decay=exp(-uDt*2.0);
-       vel*=decay; energy*=exp(-uDt*1.9);
+       float decay=exp(-uDt*1.55);
+       vel*=decay; energy*=exp(-uDt*1.45);
        for(int i=0;i<8;i++){
           vec4 s=uSplat[i];
          vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
@@ -1846,8 +1847,8 @@ function initRoomStage(){
     if(!wakeOn) return;
     if(wakeW===canvas.width && wakeH===canvas.height && wakeOK) return;
     wakeW=canvas.width; wakeH=canvas.height;
-    fieldW=Math.max(160,Math.min(480,Math.round(wakeW/4)));
-    fieldH=Math.max(120,Math.min(360,Math.round(wakeH/4)));
+    fieldW=Math.max(200,Math.min(640,Math.round(wakeW/3)));
+    fieldH=Math.max(150,Math.min(480,Math.round(wakeH/3)));
     try{
       if(sceneTex) gl.deleteTexture(sceneTex);
       if(sceneDepth) gl.deleteRenderbuffer(sceneDepth);
@@ -1889,18 +1890,15 @@ function initRoomStage(){
       const dt=Math.max(4,now-wakeLast.t)/1000;
       let vx=(x-wakeLast.x)/dt, vy=(y-wakeLast.y)/dt;
       const sp=Math.hypot(vx,vy);
-      if(sp>0.02){
-        const cap=Math.min(1,2.6/Math.max(sp,0.001));
-        vx*=cap; vy*=cap;
-        const dist=Math.hypot(x-wakeLast.x,y-wakeLast.y);
-        const steps=Math.max(1,Math.min(6,Math.ceil(dist/0.035)));
-        for(let s=1;s<=steps;s++){
-          wakeSplats.push(wakeLast.x+(x-wakeLast.x)*s/steps,
-                          wakeLast.y+(y-wakeLast.y)*s/steps,vx,vy);
-        }
-        while(wakeSplats.length>32) wakeSplats.splice(0,4);
-      }
+      const cap=Math.min(1,2.6/Math.max(sp,0.001));
+      vx*=cap; vy*=cap;
+      // Kecepatan dihaluskan agar jejak tidak menyentak per event.
+      const a=1-Math.exp(-dt*14);
+      wakeVel.x+=(vx-wakeVel.x)*a;
+      wakeVel.y+=(vy-wakeVel.y)*a;
     }
+    wakeTarget={x,y};
+    if(!wakeSmooth) wakeSmooth={x,y};
     wakeLast={x,y,t:now};
   }
   function wakeUpdateField(dt){
@@ -1916,6 +1914,27 @@ function initRoomStage(){
     gl.uniform1i(L.uField,0);
     gl.uniform1f(L.uDt,Math.min(0.05,Math.max(0.001,dt)));
     gl.uniform1f(L.uAsp,fieldW/Math.max(1,fieldH));
+    // Posisi jejak mengejar kursor dengan redaman eksponensial
+    // per frame dan mengisi segmen di antaranya, jadi gerakan
+    // mengalir mulus walau event pointer datang tidak merata.
+    if(wakeTarget&&wakeSmooth){
+      const k=1-Math.exp(-Math.min(0.05,dt)*20);
+      const nx=wakeSmooth.x+(wakeTarget.x-wakeSmooth.x)*k;
+      const ny=wakeSmooth.y+(wakeTarget.y-wakeSmooth.y)*k;
+      const dist=Math.hypot(nx-wakeSmooth.x,ny-wakeSmooth.y);
+      const steps=Math.max(1,Math.min(8,Math.ceil(dist/0.012)));
+      if(dist>0.0004){
+        for(let s=1;s<=steps;s++){
+          wakeSplats.push(wakeSmooth.x+(nx-wakeSmooth.x)*s/steps,
+                          wakeSmooth.y+(ny-wakeSmooth.y)*s/steps,
+                          wakeVel.x,wakeVel.y);
+        }
+        while(wakeSplats.length>32) wakeSplats.splice(0,4);
+      }
+      wakeSmooth={x:nx,y:ny};
+      const vd=Math.exp(-dt*3.2);
+      wakeVel.x*=vd; wakeVel.y*=vd;
+    }
     const count=Math.min(8,wakeSplats.length/4);
     const arr=new Float32Array(32);
     arr.set(wakeSplats.slice(0,count*4));
