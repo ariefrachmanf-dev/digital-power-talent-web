@@ -479,7 +479,8 @@ function render(){
   let matched = null, m = null;
   for(const r of ROUTES){ const mm = path.match(r.re); if(mm){ matched = r; m = mm; break; } }
   document.body.classList.toggle("route-home", path === "/");
-  if(path!=="/jelajahi"&&!document.body.classList.contains("fly-back")) document.body.classList.remove("dimension-explore");
+  if(path==="/jelajahi") document.body.classList.add("dimension-explore");
+  else if(!document.body.classList.contains("fly-back")) document.body.classList.remove("dimension-explore");
   const panel = $("#panel"), body = $("#panelBody");
   if(matched && matched.view){
     document.title = matched.title;

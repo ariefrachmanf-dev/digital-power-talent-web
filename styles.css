@@ -2480,6 +2480,4 @@ body.fly-explore .site-header,body.fly-back .site-header{
 
 /* Warp membuka dashboard: panel membesar dari tengah
    dengan blur menajam, seolah menembus cincin. */
-body.fly-explore .panel{transform:scale(.94)!important;filter:blur(10px)!important}
-body.dimension-explore.panel-open:not(.fly-explore) .panel{transform:scale(1)!important;filter:none!important}
 .room-gl{transform-origin:61.8% 42%}
