@@ -2365,7 +2365,7 @@ function initRoomStage(){
         const lx=pt.local[j], ly=pt.local[j+1];
         const llen=Math.hypot(lx,ly)||1;
         const ringR=LOGO.w*0.46;
-        const morph=Math.min(1,flyT/0.40);
+        const morph=(()=>{const x=Math.min(1,flyT/0.40);return x*x*x*(x*(x*6-15)+10);})();
         const me=morph*morph*(3-2*morph);
         const ringX=LOGO.x+camRight[0]*(lx/llen*ringR)+camUp[0]*(ly/llen*ringR);
         const ringY=LOGO.y+floatY+camRight[1]*(lx/llen*ringR)+camUp[1]*(ly/llen*ringR);
@@ -2373,7 +2373,7 @@ function initRoomStage(){
         pos[j]+=(ringX-pos[j])*me;
         pos[j+1]+=(ringY-pos[j+1])*me;
         pos[j+2]+=(ringZ-pos[j+2])*me;
-        const openT=Math.max(0,(flyT-0.58)/0.42);
+        const openT=(()=>{const x=Math.max(0,Math.min(1,(flyT-0.58)/0.42));return x*x*x*(x*(x*6-15)+10);})();
         if(openT>0){
           const side=lx>=0?1:-1;
           const open=openT*openT*LOGO.w*1.5;
@@ -2392,7 +2392,7 @@ function initRoomStage(){
     const ang=current*Math.PI*2;
     const shot=shotAt(current);
     if(flyT>0){
-      const ft=Math.max(0,Math.min(1,(flyT-0.28)/0.72));
+      const ft=(()=>{const x=Math.max(0,Math.min(1,(flyT-0.28)/0.72));return x*x*x*(x*(x*6-15)+10);})();
       const fe=ft*ft*(3-2*ft);
       shot.radius*=1-0.84*fe;
       shot.height+=(LOGO.y-shot.height)*0.55*fe;
@@ -2710,7 +2710,7 @@ function initRoomStage(){
     const bankTarget=softCap(-orbitVel*0.28,0.022);
     bank=dampF(bank,bankTarget,1.7,dt);
     if(flyActive){
-      flyT=Math.min(1,flyT+dt/2.3);
+      flyT=Math.min(1,flyT+dt/2.8);
       if(flyT>=0.84&&!flyOpened){
         flyOpened=true;
         document.body.classList.add("dimension-explore");
@@ -2722,7 +2722,7 @@ function initRoomStage(){
       }
     }
     if(flyReverse){
-      flyT=Math.max(0,flyT-dt/2.3);
+      flyT=Math.max(0,flyT-dt/2.8);
       if(flyT<=0){
         flyReverse=false;
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
@@ -2731,8 +2731,8 @@ function initRoomStage(){
     const flash=document.querySelector(".portal-flash");
     if(flash){
       const ft2=flyReverse?1-flyT:flyT;
-      const fr=Math.max(0,Math.min(1,(ft2-0.62)/0.38));
-      flash.style.opacity=fr>0&&fr<1?String(Math.sin(fr*Math.PI)):"0";
+      const fr=Math.max(0,Math.min(1,(ft2-0.55)/0.45));
+      flash.style.opacity=fr>0&&fr<1?String(Math.pow(Math.sin(fr*Math.PI),1.6)):"0";
       flash.style.transform=`translate(-50%,-50%) scale(${0.2+fr*3.2})`;
     }
     applyStage(current);
