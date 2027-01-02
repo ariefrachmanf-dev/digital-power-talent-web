@@ -788,7 +788,7 @@ function initHeroParticles(){
         const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
         const stirNormS=Math.tanh(stir.angVel/5);
         const stirNorm=Math.abs(stirNormS);
-        const envTarget=idle?0:Math.max(speedNorm,stirNorm)*0.5;
+        const envTarget=0; // logo tidak mengikuti/mengaduk kursor atas permintaan Arief
         stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dtDraw);
         if(stir.env<0.004) stir.active=false;
         const dragK=stir.dragK;
@@ -2046,7 +2046,7 @@ function initRoomStage(){
     const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
     const stirNormS=Math.tanh(stir.angVel/5); // bertanda: arah pusaran kontinu
     const stirNorm=Math.abs(stirNormS);
-    const envTarget=idle?0:Math.max(speedNorm,stirNorm)*0.5;
+    const envTarget=0; // logo tidak mengikuti/mengaduk kursor atas permintaan Arief
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
     const cometTarget=0; // massa kedua pengikut kursor dihapus atas permintaan Arief
     stir.cometEnv=dampF(stir.cometEnv,cometTarget,
