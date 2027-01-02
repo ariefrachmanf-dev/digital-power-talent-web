@@ -2735,7 +2735,8 @@ function initRoomStage(){
       warpCv.style.filter=wt>0.45&&wt<1?`blur(${(wt-0.45)*10}px) saturate(${1+(wt-0.45)})`:"";
     }
     const portalPanel=document.querySelector(".panel");
-    if(portalPanel){
+    if(portalPanel&&!flyActive&&!flyReverse){ portalPanel.style.clipPath=""; portalPanel.style.filter=""; }
+    else if(portalPanel){
       const pt=flyReverse?1-flyT:flyT;
       const pr=pt<=0.25?pt/0.25*18:18+Math.pow((pt-0.25)/0.75,1.7)*140;
       portalPanel.style.clipPath=pr>0&&pr<155?`circle(${pr}% at 61.8% 42%)`:"";
