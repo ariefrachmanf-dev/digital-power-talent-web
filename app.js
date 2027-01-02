@@ -2881,6 +2881,14 @@ applyLang();
 renderCartCount();
 render();
 addEventListener("hashchange", render);
+let backWheelAcc=0;
+document.addEventListener("wheel",e=>{
+  if(!document.body.classList.contains("dimension-explore")){ backWheelAcc=0; return; }
+  const body=document.querySelector(".panel-body");
+  if(!body||body.scrollTop>2||e.deltaY>=0){ backWheelAcc=0; return; }
+  backWheelAcc+=-e.deltaY;
+  if(backWheelAcc>240){ backWheelAcc=0; if(window.__dptFlyBack) window.__dptFlyBack(); }
+},{passive:true});
 document.addEventListener("click",e=>{
   const a=e.target.closest&&e.target.closest('a[data-nav="jelajahi"]');
   if(!a||currentPath()!=="/"||reduced) return;
