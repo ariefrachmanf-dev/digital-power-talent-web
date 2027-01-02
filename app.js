@@ -750,9 +750,9 @@ function initHeroParticles(){
     // (38,2/phi) dan tinggi maks 38,2%; HP portrait lebar 38,2%
     // agar jauh lebih kecil dari sebelumnya dan tidak overflow.
     // Transisi tablet dibuat halus, landscape dibatasi tingginya.
-    const widthFrac=asp<0.75 ? 0.31
-      : asp<1.33 ? 0.31-(asp-0.75)*(0.12/0.58)
-      : Math.min(0.19,0.31/asp);
+    const widthFrac=asp<0.75 ? 0.382
+      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
+      : Math.min(0.236,0.382/asp);
     // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan
     // 1,10. Skala dikompensasi agar lebar tampil tepat widthFrac.
     const tS=now/1000;
@@ -803,7 +803,7 @@ function initHeroParticles(){
           stir.cdx/=cm; stir.cdy/=cm; }
         if(intensity>=0.004){
           stir.intensity=intensity;
-          const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
+          const wpx=scale*0.84, R=0.58*wpx, R2=R*R, Rc=0.75*wpx;
           const cutK=stir.cutEnv*dragK, cnx=-stir.cdy, cny=stir.cdx;
           const followK=4.6*stir.env*dragK;
           const pullK=1.5*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
@@ -1237,9 +1237,9 @@ function initRoomStage(){
     (Math.sin(tS*0.85+1.3)+0.45*Math.sin(tS*0.37+0.4))/1.45;
   function fitLogo(){
     const asp=Math.max(0.35,innerWidth/Math.max(1,innerHeight));
-    const widthFrac=asp<0.75 ? 0.31
-      : asp<1.33 ? 0.31-(asp-0.75)*(0.12/0.58)
-      : Math.min(0.19,0.31/(asp*LOGO.ratio));
+    const widthFrac=asp<0.75 ? 0.382
+      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
+      : Math.min(0.236,0.382/(asp*LOGO.ratio));
     // Iterasi kecil: jarak kamera depan bergantung pada pusat logo,
     // pusat bergantung pada tinggi glyph dan celah melayangnya.
     // Koreksi perspektif offset golden: bbox glyph terproyeksi
@@ -1859,7 +1859,7 @@ function initRoomStage(){
     const pvx=(camRight[0]*stir.svx-camUp[0]*stir.svy)/pxPerWorld;
     const pvy=(camRight[1]*stir.svx-camUp[1]*stir.svy)/pxPerWorld;
     const pvz=(camRight[2]*stir.svx-camUp[2]*stir.svy)/pxPerWorld;
-    const R=0.95*w, R2=R*R, Rc=1.1*w;
+    const R=0.58*w, R2=R*R, Rc=0.75*w;
     const pos=pt.pos, vel=pt.vel, org=pt.org;
     const followK=4.6*stir.env*dragK;
     const pullK=1.5*w*(0.35+0.65*stir.env)*dragK*stir.env;
@@ -1981,7 +1981,7 @@ function initRoomStage(){
     get active(){return stir.active;},
     get cut(){return stir.cutEnv;},
     params:{followK:4.6,pullK:1.5,vortexK:2.6,centerVortexK:2.2,
-      centerPullK:1.6,radiusW:0.95,dispCapW:0.95,velCapW:3.6,
+      centerPullK:1.6,radiusW:0.58,dispCapW:0.95,velCapW:3.6,
       springK:SPRING_K,springC:SPRING_C,dragFactor:0.6}};
 
   /* ===== Pola take kamera profesional (shot design objek spesial) =====
