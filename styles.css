@@ -2282,3 +2282,14 @@ body.dimension-explore .panel-body{padding-top:110px}
 @media(prefers-reduced-motion:reduce){
   body.dimension-explore .panel{transition:none;transform:none;filter:none}
 }
+body.dimension-explore .panel{
+  height:100dvh;max-height:none;min-height:100dvh;
+  background:var(--bg);backdrop-filter:none;
+}
+body.dimension-explore .panel-close{top:104px;right:22px;z-index:6}
+body.dimension-explore .panel-body{padding-top:118px}
+@media(max-width:760px){
+  body.dimension-explore .panel{height:100dvh;max-height:none}
+  body.dimension-explore .panel-close{top:158px}
+  body.dimension-explore .panel-body{padding-top:168px}
+}
