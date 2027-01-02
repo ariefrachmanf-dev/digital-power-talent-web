@@ -2260,3 +2260,8 @@ body.entered #world,body.entered canvas{animation:warpIn 1.25s cubic-bezier(.22,
 @media(prefers-reduced-motion:reduce){
   #loader.welcoming,body.entered #world,body.entered canvas{animation:none!important}}
 
+
+/* Transisi drone menembus logo ke Jelajahi */
+body.fly-explore .scene-part{opacity:0!important;transition:opacity .45s ease}
+body.fly-explore .site-header{opacity:.25;transition:opacity .6s ease}
+@media(prefers-reduced-motion:reduce){body.fly-explore .scene-part,body.fly-explore .site-header{transition:none}}

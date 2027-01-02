@@ -1851,7 +1851,18 @@ function initRoomStage(){
      akselerasi/deselerasi ease-in-out seperti operator kamera,
      bukan start/stop linear. Banking horizon hanya muncul mengikuti
      kecepatan putar dan kembali level saat berhenti. */
-  let orbitVel = 0, orbitAcc = 0;        // putaran/detik, putaran/detik^2
+  let orbitVel = 0, orbitAcc = 0;
+  // Transisi drone menembus logo ke dashboard Jelajahi:
+  // kamera meluncur maju, partikel membuka seperti tirai,
+  // panel Jelajahi muncul dari balik logo.
+  let flyT=0, flyActive=false, flyOpened=false;
+  function flyToExplore(){
+    if(flyActive||reduced) { location.hash="#/jelajahi"; return; }
+    flyActive=true; flyOpened=false; flyT=0;
+    document.body.classList.add("fly-explore");
+    requestTick();
+  }
+  window.__dptFlyExplore=flyToExplore;        // putaran/detik, putaran/detik^2
   let bank = 0;                          // roll horizon aktual (rad)
   const shotScratch={radius:0,height:0,fov:0,logoX:0,logoY:0.246};
   function shotAt(phase,out){
@@ -2332,6 +2343,15 @@ function initRoomStage(){
       // lebar logo agar massa tidak meledak hilang
       const disp=pt.disp;
       pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
+      if(flyT>0){
+        // Tirai kunang-kunang: butiran membuka ke sisi masing-
+        // masing mengikuti tanda posisi lokalnya.
+        const side=pt.local[j]>=0?1:-1;
+        const open=flyT*flyT*LOGO.w*1.35;
+        pos[j]+=camRight[0]*side*open;
+        pos[j+1]+=camRight[1]*side*open+flyT*flyT*0.06;
+        pos[j+2]+=camRight[2]*side*open;
+      }
     }
   }
 
@@ -2341,7 +2361,13 @@ function initRoomStage(){
     const asp=canvas.width/canvas.height;
     const ang=current*Math.PI*2;
     const shot=shotAt(current);
-    const camFov=shot.fov;
+    if(flyT>0){
+      const fe=flyT*flyT*(3-2*flyT);
+      shot.radius*=1-0.84*fe;
+      shot.height+=(LOGO.y-shot.height)*0.55*fe;
+      shot.logoX*=1-fe;
+    }
+    const camFov=shot.fov+(flyT>0?0.38*flyT*flyT:0);
     camPos[0]=LOGO.x+Math.sin(ang)*shot.radius;
     camPos[2]=LOGO.z+Math.cos(ang)*shot.radius;
     camPos[1]=shot.height;
@@ -2539,9 +2565,16 @@ function initRoomStage(){
     wheelEventMaxPx:WHEEL_EVENT_MAX_PX,wheelLeadMaxRev:WHEEL_LEAD_MAX,
     degPerNotch100px:100*WHEEL_FACTOR*360,maxDegPerSec:0.12*360,
     dragMaxDegPerSec:0.13*360,keyboardDegPerPress:18};
+  let flyWheelAcc=0;
   stage.addEventListener("wheel",e=>{
     if(e.target.closest(".panel,.main-nav,.chat-panel")) return;
-    e.preventDefault(); orbitBy(wheelPx(e)*WHEEL_FACTOR,WHEEL_LEAD_MAX);
+    e.preventDefault();
+    const px=wheelPx(e);
+    if(current>=ORBIT_MAX-0.0004&&px>0&&!document.body.classList.contains("panel-open")){
+      flyWheelAcc+=px;
+      if(flyWheelAcc>260){ flyWheelAcc=0; flyToExplore(); return; }
+    }else flyWheelAcc=0;
+    orbitBy(px*WHEEL_FACTOR,WHEEL_LEAD_MAX);
   },{passive:false});
   let dragX=null, dragId=null, dragTouch=false;
   stage.addEventListener("pointerdown",e=>{
@@ -2645,6 +2678,18 @@ function initRoomStage(){
     // banking horizon mengejar kecepatan sudut dengan damping halus
     const bankTarget=softCap(-orbitVel*0.28,0.022);
     bank=dampF(bank,bankTarget,1.7,dt);
+    if(flyActive){
+      flyT=Math.min(1,flyT+dt/1.55);
+      if(flyT>=0.74&&!flyOpened){
+        flyOpened=true;
+        location.hash="#/jelajahi";
+      }
+      if(flyT>=1){
+        flyActive=false;
+        document.body.classList.remove("fly-explore");
+      }
+    }
+    if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);
@@ -2781,6 +2826,13 @@ applyLang();
 renderCartCount();
 render();
 addEventListener("hashchange", render);
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest('a[data-nav="jelajahi"]');
+  if(!a||currentPath()!=="/"||reduced) return;
+  e.preventDefault();
+  if(window.__dptFlyExplore) window.__dptFlyExplore();
+  else location.hash="#/jelajahi";
+});
 
 
 
