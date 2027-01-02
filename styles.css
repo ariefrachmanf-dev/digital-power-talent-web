@@ -2212,3 +2212,11 @@ html[data-theme="dark"] .msg.user{color:#fff}
 
 /* ===== tombol chat tetap di kanan bawah ===== */
 .chat-fab{position:fixed!important}
+
+/* ===== tombol seamless: tanpa garis dobel, menyatu latar ===== */
+.loader-enter,.site-header .btn-header,.chat-fab,.chat-form .btn{
+  border:1px solid rgba(255,255,255,.28)!important;outline:none!important;
+  box-shadow:0 12px 34px rgba(30,209,107,.20),inset 0 1px 0 rgba(255,255,255,.35)!important}
+.loader-enter:focus-visible,.site-header .btn-header:focus-visible,
+.chat-fab:focus-visible,.chat-form .btn:focus-visible{
+  outline:2px solid rgba(94,234,190,.8)!important;outline-offset:3px}
