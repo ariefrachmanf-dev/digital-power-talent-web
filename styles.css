@@ -2463,3 +2463,40 @@ body.dimension-explore .epromo-cards .door-icon{
   width:auto!important;height:auto!important;
 }
 body.dimension-explore .epromo-cards .door-card::after{display:none!important}
+
+/* Portal putih ala Emotion: cincin meledak jadi cahaya
+   putih memenuhi layar, Jelajahi dashboard terang. */
+.portal-flash{
+  position:fixed;left:61.8%;top:42%;width:60vmax;height:60vmax;
+  border-radius:50%;pointer-events:none;z-index:90;opacity:0;
+  background:radial-gradient(circle,#ffffff 0 42%,rgba(255,255,255,.85) 58%,transparent 72%);
+  transform:translate(-50%,-50%) scale(.2);
+}
+body.dimension-explore .panel{
+  background:linear-gradient(180deg,#fbfffc,#eefaf2 60%,#e4f5ea)!important;
+  color:#06231a!important;
+}
+body.dimension-explore .panel h2,
+body.dimension-explore .panel h3{color:#06231a!important}
+body.dimension-explore .panel .lead,
+body.dimension-explore .panel p{color:rgba(6,35,26,.72)!important}
+body.dimension-explore .epromo-display span{-webkit-text-stroke:2px #15965f}
+body.dimension-explore .epromo-cards .door-card{
+  background:linear-gradient(180deg,#ffffff,#e7f7ec 70%)!important;
+  border-color:rgba(21,150,95,.28)!important;
+  box-shadow:0 24px 50px rgba(6,60,38,.12)!important;
+}
+body.dimension-explore .epromo-cards .door-num,
+body.dimension-explore .epromo-cards .door-cta{color:#15965f!important}
+body.dimension-explore .epromo-cards .door-icon svg{stroke:#15965f!important}
+body.dimension-explore .stat-num{color:#15965f!important}
+body.dimension-explore .stat-label{color:rgba(6,35,26,.6)!important}
+body.dimension-explore .dimension-horizon .stats{
+  border-top-color:rgba(21,150,95,.35);border-bottom-color:rgba(21,150,95,.18);
+}
+body.dimension-explore .partner-chip{
+  background:#ffffff!important;border-color:rgba(21,150,95,.22)!important;
+  color:rgba(6,35,26,.8)!important;
+}
+body.dimension-explore .giant-wordmark{-webkit-text-stroke:1.5px rgba(6,60,38,.45)}
+body.dimension-explore .eyebrow{color:#15965f!important}

@@ -2728,6 +2728,13 @@ function initRoomStage(){
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
       }
     }else if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
+    const flash=document.querySelector(".portal-flash");
+    if(flash){
+      const ft2=flyReverse?1-flyT:flyT;
+      const fr=Math.max(0,Math.min(1,(ft2-0.62)/0.38));
+      flash.style.opacity=fr>0&&fr<1?String(Math.sin(fr*Math.PI)):"0";
+      flash.style.transform=`translate(-50%,-50%) scale(${0.2+fr*3.2})`;
+    }
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);
