@@ -2931,3 +2931,16 @@ applyLang();
 renderCartCount();
 render();
 addEventListener("hashchange", render);
+
+/* cahaya mengikuti kursor: satu div, lerp rAF, tanpa layout */
+(function(){
+  if(matchMedia("(pointer:coarse)").matches||matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  const el=document.createElement("div"); el.className="cursor-light"; document.body.appendChild(el);
+  let tx=innerWidth/2,ty=innerHeight/2,x=tx,y=ty,raf=null;
+  const step=()=>{ x+=(tx-x)*0.14; y+=(ty-y)*0.14;
+    el.style.transform="translate3d("+x+"px,"+y+"px,0)";
+    raf=(Math.abs(tx-x)>0.5||Math.abs(ty-y)>0.5)?requestAnimationFrame(step):null; };
+  addEventListener("pointermove",e=>{ tx=e.clientX; ty=e.clientY; el.classList.add("on");
+    if(!raf) raf=requestAnimationFrame(step); },{passive:true});
+  document.documentElement.addEventListener("pointerleave",()=>el.classList.remove("on"));
+})();
