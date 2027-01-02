@@ -788,7 +788,7 @@ function initHeroParticles(){
         const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
         const stirNormS=Math.tanh(stir.angVel/5);
         const stirNorm=Math.abs(stirNormS);
-        const envTarget=idle?0:Math.max(speedNorm,stirNorm);
+        const envTarget=idle?0:Math.max(speedNorm,stirNorm)*0.5;
         stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dtDraw);
         if(stir.env<0.004) stir.active=false;
         const dragK=stir.dragK;
@@ -1537,7 +1537,7 @@ function initRoomStage(){
        float shade=clamp(1.06-rel*0.85,0.30,1.14);
        float gf=0.55+fract(aPhase*0.371)*1.05;
        float glow=pow(0.5+0.5*sin(uTime*gf+aPhase*2.7),2.0);
-       vCol=mix(aCol*shade*(0.78+0.42*glow),vec3(1.0,0.99,0.97),clamp(aGlow,0.0,1.0)*0.62);
+       vCol=mix(aCol*shade*(0.78+0.42*glow),vec3(1.0,0.99,0.97),clamp(aGlow,0.0,1.0)*0.38);
        vAlpha=aDot.y*clamp(1.04-rel*0.80,0.25,1.0)*(0.82+0.28*glow+0.35*clamp(aGlow,0.0,1.0));
        gl_PointSize=clamp(uSize*aDot.x*(1.05+0.30*glow)*uH/max(0.4,-mv.z),1.0,7.0); }`,
     `precision mediump float; varying vec3 vCol; varying float vAlpha;
@@ -1768,14 +1768,14 @@ function initRoomStage(){
        vec4 adv=texture2D(uField,advUv);
        vel=(adv.rg*2.0-1.0)*3.0;
        float energy=adv.b;
-       float decay=exp(-uDt*1.35);
-       vel*=decay; energy*=exp(-uDt*1.05);
+       float decay=exp(-uDt*2.0);
+       vel*=decay; energy*=exp(-uDt*1.9);
        for(int i=0;i<8;i++){
           vec4 s=uSplat[i];
          vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
-         float g=exp(-dot(d,d)/0.0068);
-         vel+=s.zw*g*2.7;
-         energy+=g*min(1.0,length(s.zw)*0.85);
+         float g=exp(-dot(d,d)/0.0016);
+         vel+=s.zw*g*0.9;
+         energy+=g*min(1.0,length(s.zw)*0.45);
        }
        float vl=length(vel);
        if(vl>3.0) vel*=3.0/vl;
@@ -1793,10 +1793,10 @@ function initRoomStage(){
        vec4 f=texture2D(uField,vUv);
        vec2 vel=(f.rg*2.0-1.0)*3.0;
        float energy=f.b;
-       vec2 offset=vel*0.040;
+       vec2 offset=vel*0.007;
        vec2 uv=vUv-offset;
        vec2 dir=vel/max(length(vel),0.001);
-       float ca=energy*0.0078;
+       float ca=energy*0.0016;
        vec3 col;
        col.r=texture2D(uScene,uv+dir*ca).r;
        col.g=texture2D(uScene,uv+dir*ca*0.25).g;
@@ -1814,10 +1814,10 @@ function initRoomStage(){
        else if(h<0.75) glyph=max(step(abs(cf.x-0.5),0.09),
                                  step(abs(cf.y-0.5),0.09));     // silang
        else glyph=step(length(cf-0.5),0.20);                    // titik
-       float mask=smoothstep(0.04,0.30,energy)*step(0.18,h+lum*0.6);
+       float mask=smoothstep(0.25,0.75,energy)*step(0.45,h+lum*0.6);
        vec3 asciiCol=mix(vec3(0.55,1.0,0.78),vec3(1.0),lum);
-       col=mix(col,asciiCol,glyph*mask*0.82);
-       col+=energy*vec3(0.030,0.120,0.075);
+       col=mix(col,asciiCol,glyph*mask*0.16);
+       col+=energy*vec3(0.045,0.150,0.095)+pow(energy,3.0)*vec3(0.10,0.22,0.15);
        gl_FragColor=vec4(col,1.0);
      }`) : null;
   const WAKE_LOC = wakeOn ? {
@@ -2046,11 +2046,11 @@ function initRoomStage(){
     const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
     const stirNormS=Math.tanh(stir.angVel/5); // bertanda: arah pusaran kontinu
     const stirNorm=Math.abs(stirNormS);
-    const envTarget=idle?0:Math.max(speedNorm,stirNorm);
+    const envTarget=idle?0:Math.max(speedNorm,stirNorm)*0.5;
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
     const cometTarget=idle?0:Math.max(speedNorm,Math.min(1,speed/420));
     stir.cometEnv=dampF(stir.cometEnv,cometTarget,
-                        cometTarget>stir.cometEnv?4.6:1.5,dt);
+                        cometTarget>stir.cometEnv?2.1:1.15,dt);
     if(stir.env<0.004&&stir.cometEnv<0.004){ stir.active=false; return; }
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
@@ -2093,17 +2093,17 @@ function initRoomStage(){
       let ax=0, ay=0, az=0;
       const rx=pos[j]-px, ry=pos[j+1]-py, rz=pos[j+2]-pz;
       const d2=rx*rx+ry*ry+rz*rz;
-      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.30){
+      if(stir.cometEnv>0.01 && ((org[i*8]*0.371)%1)>0.60){
         // Comet: sebagian massa mengejar kursor ke mana pun ia
         // pergi, membentuk ekor memanjang; sisanya menjaga glyph.
-        const ox=Math.sin(org[i*8])*0.40*w, oy=Math.cos(org[i*8+1])*0.30*w;
+        const ox=Math.sin(org[i*8])*0.20*w, oy=Math.cos(org[i*8+1])*0.15*w;
         const tx=px+camRight[0]*ox+camUp[0]*oy;
         const ty=py+camRight[1]*ox+camUp[1]*oy;
         const tz=pz+camRight[2]*ox+camUp[2]*oy;
-        const ck=8.5*stir.cometEnv*dragK;
-        ax+=(tx-pos[j])*ck+(pvx-vel[j])*1.8*stir.cometEnv;
-        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*1.8*stir.cometEnv;
-        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*1.8*stir.cometEnv;
+        const ck=3.1*stir.cometEnv*dragK;
+        ax+=(tx-pos[j])*ck+(pvx-vel[j])*2.6*stir.cometEnv;
+        ay+=(ty-pos[j+1])*ck+(pvy-vel[j+1])*2.6*stir.cometEnv;
+        az+=(tz-pos[j+2])*ck+(pvz-vel[j+2])*2.6*stir.cometEnv;
       }
       if(d2<R2){
         const fall0=1-d2/R2, fall=fall0*fall0;
@@ -2618,8 +2618,8 @@ function initRoomStage(){
         pt.dispActive=true;
         const springK=SPRING_K*(1-0.88*Math.max(stir.intensity,stir.cometEnv*0.92));
         const disp=pt.disp, vel=pt.vel,
-              dmax=LOGO.w*(0.95+4.2*stir.cometEnv),
-              dsoft=LOGO.w*(0.65+3.4*stir.cometEnv);
+              dmax=LOGO.w*(0.95+3.4*stir.cometEnv),
+              dsoft=LOGO.w*(0.65+2.7*stir.cometEnv);
         let any=false;
         for(let i=0;i<pt.n;i++){ const j=i*3;
           if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
