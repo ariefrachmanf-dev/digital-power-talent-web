@@ -708,8 +708,7 @@ function initHeroParticles(){
       const h1=hash(x,y), h2=hash(y,x+17), h3=hash(x+41,y+13);
       // Tepi glyph lebih bebas, inti stabil:
       // titik tepi = tetangga kosong/beda warna.
-      let edge=false;
-      for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
+      if(!samples) for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
         const nx=x+dx, ny=y+dy;
         if(nx<0||ny<0||nx>=sw||ny>=sh){ edge=true; break; }
         const ni=(ny*sw+nx)*4;
@@ -2221,7 +2220,7 @@ function initRoomStage(){
     get sceneEndReached(){return sceneEndReached;},
     goPart,update:updateParts};
 
-  function buildParticles(img){
+  function buildParticles(img,asset){
     const sw=240, sh=Math.round(sw*img.naturalHeight/img.naturalWidth);
     const off=document.createElement("canvas"); off.width=sw; off.height=sh;
     const octx=off.getContext("2d",{willReadFrequently:true});
@@ -2232,10 +2231,10 @@ function initRoomStage(){
     for(let y=0;y<sh;y++) for(let x=0;x<sw;x++)
       if(data[(y*sw+x)*4+3]>110){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
     if(x1<x0){ x0=0;y0=0;x1=sw-1;y1=sh-1; }
-    const bw=x1-x0+1, bh=y1-y0+1;
+    let bw=x1-x0+1, bh=y1-y0+1; if(asset){bw=asset.bw;bh=asset.bh;x0=0;y0=0;}
     LOGO.ratio=(bh/bw)*(LOGO_TALL_Y/LOGO_SLIM_X); fitLogo();
     const grid = phoneLike() ? 3 : 2;
-    const layers=[-0.085,-0.0425,0,0.0425,0.085]; // ekstrusi: sisi samping terbaca
+    const layers=[-0.07,0,0.07]; // aset partikel terpisah: 3 lapis, titik lebih besar fluffy // ekstrusi: sisi samping terbaca
     const home=[], local=[], col=[], dot=[], phase=[], org=[];
     let greenCount=0, redCount=0;
     // Koordinat lokal ramping: x*0,84, y*1,10. Skala fit diterapkan
@@ -2247,19 +2246,23 @@ function initRoomStage(){
     // hue-nya sendiri, tidak pernah tercampur jadi cokelat.
     const GREEN=[0.12,0.82,0.42], RED=[0.96,0.20,0.18];
     const stepX=LOGO_BASE_W*LOGO_SLIM_X/(bw/grid), stepY=hgt*LOGO_TALL_Y/(bh/grid);
-    for(let y=y0;y<=y1;y+=grid) for(let x=x0;x<=x1;x+=grid){
+    const samples=asset?asset.pts:null;
+    const total=samples?samples.length:0;
+    for(let si=0;si<(samples?total:1);si++){
+     for(let y=samples?0:y0;y<=(samples?0:y1);y+=grid) for(let x=samples?0:x0;x<=(samples?0:x1);x+=grid){
+      let red,edge=false;
+      if(samples){ const s=samples[si]; x=s[0]; y=s[1]; red=!!(s[2]&1); edge=!!(s[2]&2); }
+      else{
       const i=(y*sw+x)*4; if(data[i+3]<=165) continue;
-      // Klasifikasi tegas dari warna asli; piksel ambigu anti-alias
-      // di perbatasan dibuang agar tidak ada cokelat/campuran.
-      const green=data[i+1]>data[i]+18, red=data[i]>data[i+1]+45;
+      const green=data[i+1]>data[i]+18; red=data[i]>data[i+1]+45;
       if(green===red) continue;
+      }
       if(red) redCount+=layers.length; else greenCount+=layers.length;
       const lx0=((x-x0)/bw-.5)*LOGO_BASE_W*LOGO_SLIM_X;
       const ly0=(.5-(y-y0)/bh)*hgt*LOGO_TALL_Y;
       // Tepi glyph (tetangga kosong/beda warna) lebih bebas;
       // inti stabil agar tD tetap terbaca.
-      let edge=false;
-      for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
+      if(!samples) for(const [dx,dy] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
         const nx=x+dx, ny=y+dy;
         if(nx<x0||ny<y0||nx>x1||ny>y1){ edge=true; break; }
         const ni=(ny*sw+nx)*4;
@@ -2272,7 +2275,7 @@ function initRoomStage(){
         const lx=lx0+(h1-.5)*stepX*0.85, ly=ly0+(h2-.5)*stepY*0.85;
         home.push(LOGO.x+lx*LOGO.scale,LOGO.y+ly*LOGO.scale,LOGO.z+lz*LOGO.scale);
         local.push(lx,ly,lz);
-        const depth=1-Math.abs(li-2)/2; // 0 lapis luar, 1 tengah
+        const depth=1-Math.abs(li-1); // 0 lapis luar, 1 tengah
         const c=red?RED:GREEN;
         // lapis luar sedikit lebih terang, tengah lebih teduh:
         // volume ekstrusi terbaca, bukan slab datar
@@ -2282,7 +2285,7 @@ function initRoomStage(){
         // Tepi sedikit lebih besar & lembut (berbulu empuk), inti pekat.
         // butiran bean bag: bulat kecil berdesakan, tepi sedikit
         // lebih besar agar massa granular terbaca; warna persis sama
-        dot.push((0.42+0.38*h1+0.08*depth)*(edge?1.18:1),
+        dot.push((0.55+0.45*h1+0.08*depth)*(edge?1.18:1),
                  0.62+0.34*h2);
         phase.push(h1*6.283);
         // Parameter organik per titik (stride 8): fase1, fase2,
@@ -2300,6 +2303,7 @@ function initRoomStage(){
                  hopTier*(0.60+0.40*freedom),0.13+0.20*h2,
                  h2*Math.PI*2,freedom);
       });
+     }
     }
     const n=home.length/3;
     pt={ n, home:new Float32Array(home),
@@ -2794,7 +2798,18 @@ function initRoomStage(){
     const img=new Image();
     await new Promise((ok,no)=>{ img.onload=ok; img.onerror=no; img.src="logo-dpt.webp"; });
     loadState.done=70;
-    buildParticles(img);
+    let asset=null;
+    try{
+      const buf=await (await fetch("assets/particles.bin?v=20270102")).arrayBuffer();
+      const v=new DataView(buf);
+      if(v.getUint32(0)===0x44505450){
+        const count=v.getUint16(4,true), pts=[];
+        for(let i=0;i<count;i++){ const o=8+i*3;
+          pts.push([v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2)]); }
+        asset={bw:v.getUint8(6),bh:v.getUint8(7),pts:phoneLike()?pts.filter((_,i)=>i%3!==2):pts};
+      }
+    }catch(e){ asset=null; }
+    buildParticles(img,asset);
     loadState.done=85;
     // Pemanasan shader saat loading: gambar beberapa frame nyata
     // (lanskap+rumput+partikel) di balik loader agar kompilasi
