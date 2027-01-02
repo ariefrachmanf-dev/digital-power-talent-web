@@ -2458,3 +2458,7 @@ body.dimension-explore .epromo-cards .door-icon{
 }
 body.dimension-explore .epromo-cards .door-cta{color:#5eeabe}
 body.dimension-explore .epromo-cards .door-card::before{display:none!important}
+body.dimension-explore .epromo-cards .door-icon{
+  background:none!important;border:none!important;
+  width:auto!important;height:auto!important;
+}
