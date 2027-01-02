@@ -2102,7 +2102,7 @@ html[data-theme="dark"] .msg.user{color:#fff}
 
 /* ===== loading ramping: tombol Masuk slim, bar rapi ===== */
 #loader{--loader-enter-w:clamp(168px,13vw,198px)}
-.loader-enter{height:56px;padding:0 34px;font-size:18px;letter-spacing:.04em}
+.loader-enter{height:56px!important;max-height:56px;padding:0 34px;font-size:18px;letter-spacing:.04em}
 .loader-bar{height:2px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
 .loader-bar span{border-radius:99px;background:linear-gradient(90deg,#1ed16b,#bfe8d2 70%,#ff8a80);box-shadow:0 0 12px rgba(94,234,190,.55)}
 .loader-spread{align-items:center}
