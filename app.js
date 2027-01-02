@@ -823,8 +823,10 @@ function initHeroParticles(){
               ay+=(stir.svy*0.92-q.vy)*fk;
               const pull=pullK*fall*vary*(d/(d+0.18*wpx))*inv;
               ax-=rx*pull; ay-=ry*pull;
-              const burst=6.5*wpx*intensity*fall*vary*inv;
+              const burst=9.5*wpx*intensity*fall*vary*inv;
               ax+=rx*burst; ay+=ry*burst;
+              ax+=stir.svx*0.004*intensity*fall*vary*wpx;
+              ay+=stir.svy*0.004*intensity*fall*vary*wpx;
               // tangensial layar (y ke bawah): searah jarum jam +
               const vk=vortexK*fall*vary*inv;
               ax+=-ry*vk; ay+=rx*vk;
@@ -1892,8 +1894,14 @@ function initRoomStage(){
         ax-=rx*pull; ay-=ry*pull; az-=rz*pull;
         // hamburan fisika: ledakan radial dari sapuan kursor +
         // turbulensi per butiran, massa benar-benar terhambur
-        const burst=6.5*w*intensity*fall*vary*inv;
+        const burst=9.5*w*intensity*fall*vary*inv;
         ax+=rx*burst; ay+=ry*burst; az+=rz*burst;
+        // arah hamburan mengikuti gerakan kursor: butiran
+        // terlempar searah sapuan + menyebar tegak lurus jalur
+        const dirK=5.5*intensity*fall*vary;
+        ax+=pvx*dirK; ay+=pvy*dirK; az+=pvz*dirK;
+        const sideK=3.5*w*intensity*fall*vary*Math.tanh((rx*nwx+ry*nwy+rz*nwz)/(0.08*w));
+        ax+=nwx*sideK; ay+=nwy*sideK; az+=nwz*sideK;
         const tb=2.2*w*intensity*fall*vary, ph=org[i*8];
         ax+=Math.sin(ph*7.1+now*0.011)*tb;
         ay+=Math.cos(ph*5.3+now*0.009)*tb*0.8;
