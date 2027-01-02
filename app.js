@@ -472,7 +472,7 @@ function render(){
   let matched = null, m = null;
   for(const r of ROUTES){ const mm = path.match(r.re); if(mm){ matched = r; m = mm; break; } }
   document.body.classList.toggle("route-home", path === "/");
-  if(path!=="/jelajahi") document.body.classList.remove("dimension-explore");
+  if(path!=="/jelajahi"&&!document.body.classList.contains("fly-back")) document.body.classList.remove("dimension-explore");
   const panel = $("#panel"), body = $("#panelBody");
   if(matched && matched.view){
     document.title = matched.title;
@@ -1850,14 +1850,25 @@ function initRoomStage(){
   // Transisi drone menembus logo ke dashboard Jelajahi:
   // kamera meluncur maju, partikel membuka seperti tirai,
   // panel Jelajahi muncul dari balik logo.
-  let flyT=0, flyActive=false, flyOpened=false;
+  let flyT=0, flyActive=false, flyOpened=false, flyReverse=false;
   function flyToExplore(){
     if(flyActive||reduced) { location.hash="#/jelajahi"; return; }
     flyActive=true; flyOpened=false; flyT=0;
     document.body.classList.add("fly-explore","dimension-explore");
     requestTick();
   }
-  window.__dptFlyExplore=flyToExplore;        // putaran/detik, putaran/detik^2
+  window.__dptFlyExplore=flyToExplore;
+  // Transisi sebaliknya (flashback): dashboard memudar,
+  // kamera mundur menembus lingkaran, cincin menyatu lagi
+  // jadi logo tD, teks bab orbit kembali.
+  function flyBackHome(){
+    if(flyReverse||reduced){ location.hash="#/"; return; }
+    flyReverse=true; flyActive=false; flyT=1;
+    document.body.classList.add("fly-explore","fly-back");
+    location.hash="#/";
+    requestTick();
+  }
+  window.__dptFlyBack=flyBackHome;        // putaran/detik, putaran/detik^2
   let bank = 0;                          // roll horizon aktual (rad)
   const shotScratch={radius:0,height:0,fov:0,logoX:0,logoY:0.246};
   function shotAt(phase,out){
@@ -2701,7 +2712,13 @@ function initRoomStage(){
         document.body.classList.remove("fly-explore");
       }
     }
-    if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
+    if(flyReverse){
+      flyT=Math.max(0,flyT-dt/2.3);
+      if(flyT<=0){
+        flyReverse=false;
+        document.body.classList.remove("fly-explore","fly-back","dimension-explore");
+      }
+    }else if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
     applyStage(current);
     updateParts(current);
     stepParticles(now,dt);
@@ -2782,7 +2799,17 @@ function initRoomStage(){
   roomGLCleanup=()=>{ destroyed=true; if(raf) cancelAnimationFrame(raf); roomProgressValue=0; };
 }
 
-$("#panelClose").addEventListener("click",()=>{ location.hash="#/"; });
+$("#panelClose").addEventListener("click",()=>{
+  if(document.body.classList.contains("dimension-explore")&&window.__dptFlyBack) window.__dptFlyBack();
+  else location.hash="#/";
+});
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest('a.brand[href="#/"]');
+  if(!a||!document.body.classList.contains("dimension-explore")||reduced) return;
+  e.preventDefault();
+  if(window.__dptFlyBack) window.__dptFlyBack();
+  else location.hash="#/";
+});
 addEventListener("keydown",e=>{
   if(e.key==="Escape" && currentPath()!=="/") location.hash="#/";
 });

@@ -2365,3 +2365,12 @@ body.dimension-explore .lantern-dot{
 @media(prefers-reduced-motion:reduce){
   body.dimension-explore .lantern-dot{animation:none}
 }
+/* Flashback pulang: dashboard memudar dulu, baru kamera
+   mundur menembus lingkaran. */
+body.fly-back .panel{
+  visibility:visible!important;
+  opacity:0!important;
+  pointer-events:none!important;
+  transition:opacity .85s ease,filter 1s ease!important;
+  filter:blur(10px) brightness(1.2);
+}
