@@ -68,8 +68,8 @@ function toast(msg){
 
 /* ================= cart ================= */
 let cart = {};
-try { cart = JSON.parse(localStorage.getItem("dpt-cart") || "{}"); } catch(e){ cart = {}; }
-function saveCart(){ localStorage.setItem("dpt-cart", JSON.stringify(cart)); renderCartCount(); }
+try { const _c=JSON.parse(localStorage.getItem("dpt-cart")||"{}"); cart=(_c&&_c.v===2&&_c.items)?_c.items:{}; } catch(e){ cart = {}; }
+function saveCart(){ localStorage.setItem("dpt-cart", JSON.stringify({v:2,items:cart})); renderCartCount(); }
 function cartCount(){ return Object.values(cart).reduce((a,b)=>a+b,0); }
 function renderCartCount(){
   const c = $("#cartCount"); if(!c) return;
@@ -2819,7 +2819,7 @@ function initRoomStage(){
     loadState.done=70;
     let asset=null;
     try{
-      const buf=await (await fetch("assets/particles.bin?v=20270102")).arrayBuffer();
+      const buf=await (await fetch("assets/particles.bin?v=20270102warp")).arrayBuffer();
       const v=new DataView(buf);
       if(v.getUint32(0)===0x44505450){
         const count=v.getUint16(4,true), pts=[];
