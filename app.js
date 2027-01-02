@@ -2962,9 +2962,12 @@ addEventListener("hashchange", render);
     const now=performance.now();
     if(lastX!==null){
       const dx=e.clientX-lastX,dy=e.clientY-lastY,d=Math.hypot(dx,dy);
-      if(d>14||now-lastT>50){
-        puffs.push({x:e.clientX,y:e.clientY,t:now,vx:dx*0.012,vy:dy*0.012});
-        if(puffs.length>70) puffs.shift();
+      if(d>4){
+        const steps=Math.max(1,Math.min(14,Math.ceil(d/7)));
+        for(let s=1;s<=steps;s++){
+          puffs.push({x:lastX+dx*s/steps,y:lastY+dy*s/steps,t:now,vx:dx*0.012,vy:dy*0.012});
+        }
+        while(puffs.length>160) puffs.shift();
         lastX=e.clientX; lastY=e.clientY; lastT=now;
       }
     }else{ lastX=e.clientX; lastY=e.clientY; }

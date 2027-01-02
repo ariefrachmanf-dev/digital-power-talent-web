@@ -2280,3 +2280,6 @@ body.entered #world,body.entered canvas{animation:portalArrive 1.2s cubic-bezier
   to{transform:scale(1);filter:none}}
 @media(prefers-reduced-motion:reduce){
   #loader.welcoming,body.entered #world{animation:none!important}}
+
+/* ===== asap kursor di semua dashboard ===== */
+.cursor-trail{z-index:999!important}
