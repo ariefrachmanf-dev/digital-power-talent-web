@@ -1769,14 +1769,14 @@ function initRoomStage(){
        vec4 adv=texture2D(uField,advUv);
        vel=(adv.rg*2.0-1.0)*3.0;
        float energy=adv.b;
-       float decay=exp(-uDt*1.55);
-       vel*=decay; energy*=exp(-uDt*1.45);
+       float decay=exp(-uDt*0.95);
+       vel*=decay; energy*=exp(-uDt*0.80);
        for(int i=0;i<8;i++){
           vec4 s=uSplat[i];
          vec2 d=(vUv-s.xy)*vec2(uAsp,1.0);
          float g=exp(-dot(d,d)/0.0016);
          vel+=s.zw*g*0.9;
-         energy+=g*min(1.0,length(s.zw)*0.30);
+         energy+=g*(0.045+min(1.0,length(s.zw)*0.30));
        }
        float vl=length(vel);
        if(vl>3.0) vel*=3.0/vl;
@@ -1923,7 +1923,7 @@ function initRoomStage(){
       const ny=wakeSmooth.y+(wakeTarget.y-wakeSmooth.y)*k;
       const dist=Math.hypot(nx-wakeSmooth.x,ny-wakeSmooth.y);
       const steps=Math.max(1,Math.min(8,Math.ceil(dist/0.012)));
-      if(dist>0.0004){
+      if(dist>0.00015){
         for(let s=1;s<=steps;s++){
           wakeSplats.push(wakeSmooth.x+(nx-wakeSmooth.x)*s/steps,
                           wakeSmooth.y+(ny-wakeSmooth.y)*s/steps,
@@ -1931,8 +1931,12 @@ function initRoomStage(){
         }
         while(wakeSplats.length>32) wakeSplats.splice(0,4);
       }
+      if(dist<=0.00015){
+        wakeSplats.push(nx,ny,wakeVel.x*0.35,wakeVel.y*0.35);
+        while(wakeSplats.length>32) wakeSplats.splice(0,4);
+      }
       wakeSmooth={x:nx,y:ny};
-      const vd=Math.exp(-dt*3.2);
+      const vd=Math.exp(-dt*1.5);
       wakeVel.x*=vd; wakeVel.y*=vd;
     }
     const count=Math.min(8,wakeSplats.length/4);
