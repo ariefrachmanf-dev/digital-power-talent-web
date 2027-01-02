@@ -788,7 +788,7 @@ function initHeroParticles(){
         const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
         const stirNormS=Math.tanh(stir.angVel/5);
         const stirNorm=Math.abs(stirNormS);
-        const envTarget=0; // logo tidak mengikuti/mengaduk kursor atas permintaan Arief
+        const envTarget=idle?0:Math.max(speedNorm,stirNorm);
         stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dtDraw);
         if(stir.env<0.004) stir.active=false;
         const dragK=stir.dragK;
@@ -1750,7 +1750,7 @@ function initRoomStage(){
      (ping-pong tekstur resolusi seperempat, RGBA8 terenkode),
      adegan dirender ke framebuffer lalu dikomposit dengan
      distorsi. Gagal FBO = render langsung seperti semula. */
-  const wakeOn = !reduced && matchMedia("(pointer:fine)").matches;
+  const wakeOn = false; // efek kursor dihapus atas permintaan Arief
   let wakeOK=false, wakeW=0, wakeH=0, fieldW=0, fieldH=0, fieldIdx=0;
   let sceneTex=null, sceneFBO=null, sceneDepth=null;
   const fieldTex=[null,null], fieldFBO=[null,null];
@@ -2072,7 +2072,7 @@ function initRoomStage(){
     const speedNorm=Math.tanh(Math.max(0,speed-40)/650);
     const stirNormS=Math.tanh(stir.angVel/5); // bertanda: arah pusaran kontinu
     const stirNorm=Math.abs(stirNormS);
-    const envTarget=0; // logo tidak mengikuti/mengaduk kursor atas permintaan Arief
+    const envTarget=idle?0:Math.max(speedNorm,stirNorm);
     stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
     const cometTarget=0; // massa kedua pengikut kursor dihapus atas permintaan Arief
     stir.cometEnv=dampF(stir.cometEnv,cometTarget,
