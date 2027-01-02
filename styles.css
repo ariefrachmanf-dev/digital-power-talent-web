@@ -2293,7 +2293,7 @@ body.dimension-explore .panel-body{padding-top:118px}
   body.dimension-explore .panel-close{top:158px}
   body.dimension-explore .panel-body{padding-top:168px}
 }
-body.dimension-explore .site-header{
+body.dimension-explore.panel-open:not(.fly-explore):not(.fly-back) .site-header{
   background:color-mix(in srgb,var(--bg) 92%,transparent);
   backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);
