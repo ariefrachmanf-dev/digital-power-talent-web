@@ -2163,3 +2163,29 @@ html[data-theme="dark"] .msg.user{color:#fff}
 .cursor-trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:59;
   mix-blend-mode:screen}
 @media(pointer:coarse),(prefers-reduced-motion:reduce){.cursor-trail{display:none}}
+
+/* ===== tombol kaca ala referensi: kapsul, vibrant bergerak di dalam ===== */
+@keyframes glassBlob{0%{transform:translate(-18%,-30%) scale(1)}50%{transform:translate(22%,18%) scale(1.25)}100%{transform:translate(-18%,-30%) scale(1)}}
+@keyframes glassBlob2{0%{transform:translate(30%,25%) scale(1.15)}50%{transform:translate(-25%,-15%) scale(.95)}100%{transform:translate(30%,25%) scale(1.15)}}
+.loader-enter,.site-header .btn-header,.chat-fab,.chat-form .btn{
+  position:relative;overflow:hidden;border-radius:999px!important;isolation:isolate;
+  background:linear-gradient(115deg,rgba(190,242,220,.55),rgba(94,234,190,.38) 45%,rgba(255,180,172,.42))!important;
+  border:1px solid rgba(30,209,107,.55)!important;color:#06351f!important;
+  backdrop-filter:blur(8px) saturate(1.7)!important;-webkit-backdrop-filter:blur(8px) saturate(1.7)!important;
+  box-shadow:0 14px 36px rgba(30,209,107,.30),inset 0 1px 0 rgba(255,255,255,.65)!important;
+  transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease!important}
+.loader-enter::before,.site-header .btn-header::before,.chat-fab::before,.chat-form .btn::before{
+  content:"";position:absolute;inset:-60%;z-index:-1;border-radius:50%;opacity:.85!important;
+  background:radial-gradient(circle at 30% 40%,rgba(30,209,107,.75),transparent 55%);
+  animation:glassBlob 6s ease-in-out infinite!important;filter:blur(14px)}
+.loader-enter::after,.site-header .btn-header::after,.chat-fab::after,.chat-form .btn::after{
+  content:"";position:absolute;inset:-60%;z-index:-1;border-radius:50%;opacity:.7!important;
+  background:radial-gradient(circle at 70% 60%,rgba(255,81,71,.65),transparent 55%);
+  animation:glassBlob2 7.5s ease-in-out infinite!important;filter:blur(16px)}
+.loader-enter:hover,.site-header .btn-header:hover,.chat-fab:hover,.chat-form .btn:hover{
+  transform:scale(1.045);color:#06351f!important;
+  box-shadow:0 18px 44px rgba(30,209,107,.42),inset 0 1px 0 rgba(255,255,255,.75)!important}
+.loader-enter:active,.site-header .btn-header:active,.chat-fab:active,.chat-form .btn:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){
+  .loader-enter::before,.loader-enter::after,.site-header .btn-header::before,.site-header .btn-header::after,
+  .chat-fab::before,.chat-fab::after,.chat-form .btn::before,.chat-form .btn::after{animation:none!important}}
