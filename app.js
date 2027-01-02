@@ -2350,7 +2350,7 @@ function initRoomStage(){
         const lx=pt.local[j], ly=pt.local[j+1];
         const llen=Math.hypot(lx,ly)||1;
         const ringR=LOGO.w*0.46;
-        const morph=Math.min(1,flyT/0.55);
+        const morph=Math.min(1,flyT/0.40);
         const me=morph*morph*(3-2*morph);
         const ringX=LOGO.x+camRight[0]*(lx/llen*ringR)+camUp[0]*(ly/llen*ringR);
         const ringY=LOGO.y+floatY+camRight[1]*(lx/llen*ringR)+camUp[1]*(ly/llen*ringR);
@@ -2358,7 +2358,7 @@ function initRoomStage(){
         pos[j]+=(ringX-pos[j])*me;
         pos[j+1]+=(ringY-pos[j+1])*me;
         pos[j+2]+=(ringZ-pos[j+2])*me;
-        const openT=Math.max(0,(flyT-0.42)/0.58);
+        const openT=Math.max(0,(flyT-0.58)/0.42);
         if(openT>0){
           const side=lx>=0?1:-1;
           const open=openT*openT*LOGO.w*1.5;
@@ -2377,7 +2377,8 @@ function initRoomStage(){
     const ang=current*Math.PI*2;
     const shot=shotAt(current);
     if(flyT>0){
-      const fe=flyT*flyT*(3-2*flyT);
+      const ft=Math.max(0,Math.min(1,(flyT-0.28)/0.72));
+      const fe=ft*ft*(3-2*ft);
       shot.radius*=1-0.84*fe;
       shot.height+=(LOGO.y-shot.height)*0.55*fe;
       shot.logoX*=1-fe;
@@ -2694,8 +2695,8 @@ function initRoomStage(){
     const bankTarget=softCap(-orbitVel*0.28,0.022);
     bank=dampF(bank,bankTarget,1.7,dt);
     if(flyActive){
-      flyT=Math.min(1,flyT+dt/1.55);
-      if(flyT>=0.74&&!flyOpened){
+      flyT=Math.min(1,flyT+dt/2.3);
+      if(flyT>=0.84&&!flyOpened){
         flyOpened=true;
         location.hash="#/jelajahi";
       }
