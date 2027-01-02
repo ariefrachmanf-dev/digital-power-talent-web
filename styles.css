@@ -2209,3 +2209,6 @@ html[data-theme="dark"] .msg.user{color:#fff}
   inset:-25%!important;animation-duration:4.5s!important}
 .loader-enter::after,.site-header .btn-header::after,.chat-fab::after,.chat-form .btn::after{
   inset:-25%!important;animation-duration:5.5s!important}
+
+/* ===== tombol chat tetap di kanan bawah ===== */
+.chat-fab{position:fixed!important}
