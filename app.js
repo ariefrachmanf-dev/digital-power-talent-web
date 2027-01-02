@@ -1860,7 +1860,7 @@ function initRoomStage(){
   function flyToExplore(){
     if(flyActive||reduced) { location.hash="#/jelajahi"; return; }
     flyActive=true; flyOpened=false; flyT=0;
-    document.body.classList.add("fly-explore");
+    document.body.classList.add("fly-explore","dimension-explore");
     requestTick();
   }
   window.__dptFlyExplore=flyToExplore;        // putaran/detik, putaran/detik^2

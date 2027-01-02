@@ -2298,3 +2298,11 @@ body.dimension-explore .site-header{
   backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);
 }
+
+/* Panel tidak boleh muncul dari kanan selama terbang:
+   geometri dimensi penuh sejak awal, tersembunyi sampai
+   kamera menembus lingkaran, lalu muncul dari tengah. */
+body.fly-explore .panel{opacity:0!important;pointer-events:none!important}
+body.dimension-explore .panel{
+  transition:opacity .7s ease,filter 1s ease,transform 1s cubic-bezier(.22,1,.36,1)!important;
+}
