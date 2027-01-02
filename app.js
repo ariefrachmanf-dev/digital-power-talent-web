@@ -750,9 +750,9 @@ function initHeroParticles(){
     // (38,2/phi) dan tinggi maks 38,2%; HP portrait lebar 38,2%
     // agar jauh lebih kecil dari sebelumnya dan tidak overflow.
     // Transisi tablet dibuat halus, landscape dibatasi tingginya.
-    const widthFrac=asp<0.75 ? 0.382
-      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
-      : Math.min(0.236,0.382/asp);
+    const widthFrac=asp<0.75 ? 0.31
+      : asp<1.33 ? 0.31-(asp-0.75)*(0.12/0.58)
+      : Math.min(0.19,0.31/asp);
     // Ramping, tidak gepeng: x disempitkan 0,84 dan y ditinggikan
     // 1,10. Skala dikompensasi agar lebar tampil tepat widthFrac.
     const tS=now/1000;
@@ -1237,9 +1237,9 @@ function initRoomStage(){
     (Math.sin(tS*0.85+1.3)+0.45*Math.sin(tS*0.37+0.4))/1.45;
   function fitLogo(){
     const asp=Math.max(0.35,innerWidth/Math.max(1,innerHeight));
-    const widthFrac=asp<0.75 ? 0.382
-      : asp<1.33 ? 0.382-(asp-0.75)*(0.146/0.58)
-      : Math.min(0.236,0.382/(asp*LOGO.ratio));
+    const widthFrac=asp<0.75 ? 0.31
+      : asp<1.33 ? 0.31-(asp-0.75)*(0.12/0.58)
+      : Math.min(0.19,0.31/(asp*LOGO.ratio));
     // Iterasi kecil: jarak kamera depan bergantung pada pusat logo,
     // pusat bergantung pada tinggi glyph dan celah melayangnya.
     // Koreksi perspektif offset golden: bbox glyph terproyeksi
