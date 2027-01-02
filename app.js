@@ -681,7 +681,7 @@ function initHeroParticles(){
   let points = [], raf = null, visible = true, destroyed = false, last = performance.now();
   let W=0, H=0, logoGeom=null, lastDraw=0;
   let lastPtr=null;
-  const SPRING_K=4.0, SPRING_C=3.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
+  const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
               cutEnv:0,cdx:1,cdy:0};
@@ -775,8 +775,8 @@ function initHeroParticles(){
     // mengelilingi kursor dan pusat logo (bola padat berputar).
     stir.intensity=0;
     if((stir.active||stir.env>=0.004)&&!reduced){
-      stir.sx=dampF(stir.sx,stir.x,16,dtDraw); stir.sy=dampF(stir.sy,stir.y,16,dtDraw);
-      stir.svx=dampF(stir.svx,stir.vx,9,dtDraw); stir.svy=dampF(stir.svy,stir.vy,9,dtDraw);
+      stir.sx=dampF(stir.sx,stir.x,11,dtDraw); stir.sy=dampF(stir.sy,stir.y,11,dtDraw);
+      stir.svx=dampF(stir.svx,stir.vx,6.5,dtDraw); stir.svy=dampF(stir.svy,stir.vy,6.5,dtDraw);
       stir.dragK=dampF(stir.dragK,stir.dragging?0.6:1,6,dtDraw);
       const idle=now-stir.lastMove>45;
       if(idle){
@@ -789,7 +789,7 @@ function initHeroParticles(){
         const stirNormS=Math.tanh(stir.angVel/5);
         const stirNorm=Math.abs(stirNormS);
         const envTarget=idle?0:Math.max(speedNorm,stirNorm);
-        stir.env=dampF(stir.env,envTarget,envTarget>stir.env?7:3.2,dtDraw);
+        stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dtDraw);
         if(stir.env<0.004) stir.active=false;
         const dragK=stir.dragK;
         const intensity=stir.env*dragK;
@@ -1776,7 +1776,7 @@ function initRoomStage(){
      Warna hijau/merah persis sama, oklusi kedalaman tetap. */
   let camRight=[1,0,0], camUp=[0,1,0], camFwd=[0,0,-1], camMvp=null;
   let logoScreen=null; // {x,y,rx,ry} piksel viewport, dari draw()
-  const SPRING_K=4.0, SPRING_C=3.2; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
+  const SPRING_K=4.0, SPRING_C=3.9; // ikatan home longgar kunang-kunang: tarikan pulang lembut, bukan pegas/lem
   const stir={x:0,y:0,vx:0,vy:0,angVel:0,lastMove:0,dragging:false,
               intensity:0,active:false,sx:0,sy:0,svx:0,svy:0,env:0,dragK:1,init:false,
               cutEnv:0,cdx:1,cdy:0};
@@ -1825,8 +1825,8 @@ function initRoomStage(){
     if(!pt||!logoScreen||(!stir.active&&stir.env<0.004)) return;
     // Pointer dihaluskan eksponensial: posisi/kecepatan medan
     // mengejar kursor seperti air, bukan menempel kasar per event.
-    stir.sx=dampF(stir.sx,stir.x,16,dt); stir.sy=dampF(stir.sy,stir.y,16,dt);
-    stir.svx=dampF(stir.svx,stir.vx,9,dt); stir.svy=dampF(stir.svy,stir.vy,9,dt);
+    stir.sx=dampF(stir.sx,stir.x,11,dt); stir.sy=dampF(stir.sy,stir.y,11,dt);
+    stir.svx=dampF(stir.svx,stir.vx,6.5,dt); stir.svy=dampF(stir.svy,stir.vy,6.5,dt);
     stir.dragK=dampF(stir.dragK,stir.dragging?0.6:1,6,dt);
     const idle=now-stir.lastMove>45;
     if(idle){ // kursor berhenti: inersia meluruh pelan, bukan mati mendadak
@@ -1838,7 +1838,7 @@ function initRoomStage(){
     const stirNormS=Math.tanh(stir.angVel/5); // bertanda: arah pusaran kontinu
     const stirNorm=Math.abs(stirNormS);
     const envTarget=idle?0:Math.max(speedNorm,stirNorm);
-    stir.env=dampF(stir.env,envTarget,envTarget>stir.env?7:3.2,dt);
+    stir.env=dampF(stir.env,envTarget,envTarget>stir.env?5:2.4,dt);
     if(stir.env<0.004){ stir.active=false; return; }
     const dragK=stir.dragK;
     const intensity=stir.env*dragK;
