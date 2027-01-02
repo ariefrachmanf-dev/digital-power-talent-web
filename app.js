@@ -2344,13 +2344,28 @@ function initRoomStage(){
       const disp=pt.disp;
       pos[j]+=disp[j]; pos[j+1]+=disp[j+1]; pos[j+2]+=disp[j+2];
       if(flyT>0){
-        // Tirai kunang-kunang: butiran membuka ke sisi masing-
-        // masing mengikuti tanda posisi lokalnya.
-        const side=pt.local[j]>=0?1:-1;
-        const open=flyT*flyT*LOGO.w*1.35;
-        pos[j]+=camRight[0]*side*open;
-        pos[j+1]+=camRight[1]*side*open+flyT*flyT*0.06;
-        pos[j+2]+=camRight[2]*side*open;
+        // Logo berubah perlahan jadi lingkaran portal: butiran
+        // mengalir ke keliling cincin mengikuti arah lokalnya,
+        // lalu cincin membuka saat kamera menembus tengahnya.
+        const lx=pt.local[j], ly=pt.local[j+1];
+        const llen=Math.hypot(lx,ly)||1;
+        const ringR=LOGO.w*0.46;
+        const morph=Math.min(1,flyT/0.55);
+        const me=morph*morph*(3-2*morph);
+        const ringX=LOGO.x+camRight[0]*(lx/llen*ringR)+camUp[0]*(ly/llen*ringR);
+        const ringY=LOGO.y+floatY+camRight[1]*(lx/llen*ringR)+camUp[1]*(ly/llen*ringR);
+        const ringZ=LOGO.z+camRight[2]*(lx/llen*ringR)+camUp[2]*(ly/llen*ringR);
+        pos[j]+=(ringX-pos[j])*me;
+        pos[j+1]+=(ringY-pos[j+1])*me;
+        pos[j+2]+=(ringZ-pos[j+2])*me;
+        const openT=Math.max(0,(flyT-0.42)/0.58);
+        if(openT>0){
+          const side=lx>=0?1:-1;
+          const open=openT*openT*LOGO.w*1.5;
+          pos[j]+=camRight[0]*side*open;
+          pos[j+1]+=camRight[1]*side*open+openT*openT*0.06;
+          pos[j+2]+=camRight[2]*side*open;
+        }
       }
     }
   }
