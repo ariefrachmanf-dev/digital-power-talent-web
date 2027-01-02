@@ -2726,6 +2726,13 @@ function initRoomStage(){
         document.body.classList.remove("fly-explore","fly-back","dimension-explore");
       }
     }else if(!flyActive&&flyT>0) flyT=Math.max(0,flyT-dt/1.4);
+    const warpCv=document.querySelector(".room-canvas,canvas");
+    if(warpCv){
+      const wt=flyReverse?1-flyT:flyT;
+      const ws=1+Math.pow(Math.max(0,(wt-0.45)/0.55),2)*0.35;
+      warpCv.style.transform=`scale(${ws})`;
+      warpCv.style.filter=wt>0.45&&wt<1?`blur(${(wt-0.45)*10}px) saturate(${1+(wt-0.45)})`:"";
+    }
     const vig=document.querySelector(".portal-vignette");
     if(vig){
       const vt=flyReverse?1-flyT:flyT;
