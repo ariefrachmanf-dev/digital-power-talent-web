@@ -2306,3 +2306,9 @@ body.fly-explore .panel{opacity:0!important;pointer-events:none!important}
 body.dimension-explore .panel{
   transition:opacity .7s ease,filter 1s ease,transform 1s cubic-bezier(.22,1,.36,1)!important;
 }
+body.fly-explore .panel{visibility:hidden!important}
+body.dimension-explore .panel,
+body.dimension-explore .panel.open{
+  transform:none!important;
+  transition:opacity .7s ease,filter 1s ease!important;
+}
