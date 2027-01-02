@@ -2251,3 +2251,14 @@ html[data-theme="dark"] .msg.user{color:#fff}
 #loaderFill{display:block!important;height:100%!important}
 #loader .loader-spread{display:flex!important;justify-content:space-between!important;
   margin-top:12px!important;color:rgba(255,255,255,.82)!important;font-size:12px!important}
+
+/* ===== loading aesthetic bersih ala studio ===== */
+#loader{background:#070807!important}
+.loader-mark{width:64px!important;margin-inline:auto}
+.loader-brand{font-weight:500!important;letter-spacing:.34em!important;text-indent:.34em;font-size:clamp(15px,1.6vw,22px)!important}
+.loader-tag{font-size:11px!important;letter-spacing:.28em!important;color:rgba(255,255,255,.55)!important;line-height:2!important}
+#loader .loader-load{bottom:6dvh!important;width:min(920px,88vw)!important}
+#loader .loader-bar{height:1px!important;background:rgba(255,255,255,.22)!important;border-radius:0!important}
+#loaderFill{background:#fff!important;box-shadow:none!important;border-radius:0!important}
+#loader .loader-spread{font-size:10px!important;letter-spacing:.3em!important;color:rgba(255,255,255,.55)!important;text-transform:uppercase}
+#loader .loader-spread .loader-pct{color:#5eeabe!important;font-size:13px!important;letter-spacing:.2em}
