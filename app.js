@@ -805,7 +805,7 @@ function initHeroParticles(){
           stir.intensity=intensity;
           const wpx=scale*0.84, R=0.95*wpx, R2=R*R, Rc=1.1*wpx;
           const cutK=stir.cutEnv*dragK, cnx=-stir.cdy, cny=stir.cdx;
-          const followK=3.4*stir.env*dragK;
+          const followK=4.6*stir.env*dragK;
           const pullK=1.5*wpx*(0.35+0.65*stir.env)*dragK*stir.env;
           const vortexK=2.6*wpx*stirNormS*dragK*stir.env;
           const cVortexK=2.2*wpx*stirNormS*dragK*stir.env;
@@ -933,7 +933,7 @@ function initHeroParticles(){
         ? `rgb(${Math.round(245*p.bright)},${Math.round(51*p.bright)},${Math.round(46*p.bright)})`
         : `rgb(${Math.round(31*p.bright)},${Math.round(209*p.bright)},${Math.round(107*p.bright)})`;
       if(p.dx||p.dy||p.vx||p.vy){
-        const springK=SPRING_K*(1-0.70*stir.intensity);
+        const springK=SPRING_K*(1-0.88*stir.intensity);
         const sub=Math.max(1,Math.min(6,Math.ceil(dtDraw/(1/120)))),
               h=dtDraw/sub;
         for(let sIdx=0;sIdx<sub;sIdx++){
@@ -941,7 +941,7 @@ function initHeroParticles(){
           p.vy+=(-springK*p.dy-SPRING_C*p.vy)*h;
           p.dx+=p.vx*h; p.dy+=p.vy*h;
         }
-        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.84*0.62,
+        const dm=Math.hypot(p.dx,p.dy), dmax=scale*0.84*0.95,
               dsoft=scale*0.84*0.45;
         if(dm>dsoft){ const mapped=dsoft+(dmax-dsoft)*
             Math.tanh((dm-dsoft)/(dmax-dsoft)), k=mapped/dm;
@@ -1857,12 +1857,12 @@ function initRoomStage(){
     const pvz=(camRight[2]*stir.svx-camUp[2]*stir.svy)/pxPerWorld;
     const R=0.95*w, R2=R*R, Rc=1.1*w;
     const pos=pt.pos, vel=pt.vel, org=pt.org;
-    const followK=3.4*stir.env*dragK;
+    const followK=4.6*stir.env*dragK;
     const pullK=1.5*w*(0.35+0.65*stir.env)*dragK*stir.env;
     const vortexK=2.6*w*stirNormS*dragK*stir.env;
     const centerVortexK=2.2*w*stirNormS*dragK*stir.env;
     const centerPullK=1.6*w*stirNorm*dragK*stir.env;
-    const accelMax=14*w, velMax=2.6*w;
+    const accelMax=18*w, velMax=3.6*w;
     // Basis iris di ruang dunia: arah sapuan + normalnya.
     const cutK=stir.cutEnv*dragK;
     const dwx=camRight[0]*stir.cdx-camUp[0]*stir.cdy,
@@ -1962,8 +1962,8 @@ function initRoomStage(){
   window.__dptStir={get intensity(){return stir.intensity;},
     get active(){return stir.active;},
     get cut(){return stir.cutEnv;},
-    params:{followK:3.4,pullK:1.5,vortexK:2.6,centerVortexK:2.2,
-      centerPullK:1.6,radiusW:0.95,dispCapW:0.62,velCapW:2.6,
+    params:{followK:4.6,pullK:1.5,vortexK:2.6,centerVortexK:2.2,
+      centerPullK:1.6,radiusW:0.95,dispCapW:0.95,velCapW:3.6,
       springK:SPRING_K,springC:SPRING_C,dragFactor:0.6}};
 
   /* ===== Pola take kamera profesional (shot design objek spesial) =====
@@ -2369,8 +2369,8 @@ function initRoomStage(){
       applyStirField(h,now);
       if(pt.dispActive||stir.intensity>0){
         pt.dispActive=true;
-        const springK=SPRING_K*(1-0.70*stir.intensity);
-        const disp=pt.disp, vel=pt.vel, dmax=LOGO.w*0.62, dsoft=LOGO.w*0.45;
+        const springK=SPRING_K*(1-0.88*stir.intensity);
+        const disp=pt.disp, vel=pt.vel, dmax=LOGO.w*0.95, dsoft=LOGO.w*0.65;
         let any=false;
         for(let i=0;i<pt.n;i++){ const j=i*3;
           if(!(disp[j]||disp[j+1]||disp[j+2]||vel[j]||vel[j+1]||vel[j+2])) continue;
