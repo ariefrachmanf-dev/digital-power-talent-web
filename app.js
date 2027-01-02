@@ -127,13 +127,6 @@ function viewHomeInfo(){
   // Dimensi Jelajahi ala E Promo (rasa/logika, bukan aset):
   // tipografi besar, kartu lengkung, planet bercincin,
   // daftar manfaat, cara kerja, wordmark raksasa.
-  const benefits=[["Amanah","Kepercayaan dijaga dalam setiap data, dana, dan janji kerja."],
-    ["Integritas","Jujur pada proses, angka, dan hasil yang dilaporkan."],
-    ["Perjuangan","Bertumbuh bersama organisasi yang kami dampingi."],
-    ["Profesionalitas","Sistem kerja tertata dan dapat dipertanggungjawabkan."]];
-  const steps=[["Konsultasi","Ceritakan kebutuhan organisasi Anda, kami petakan masalah dan peluangnya."],
-    ["Strategi","Rencana fundraising, marketing, atau IT disusun terukur dan transparan."],
-    ["Eksekusi & Laporan","Tim menjalankan, Anda menerima laporan berkala yang bisa dipertanggungjawabkan."]];
   return `
   <section class="section section-tight epromo-head">
     <p class="eyebrow reveal">Layanan Kami</p>
@@ -164,27 +157,12 @@ function viewHomeInfo(){
     </div>
   </section>
 
-  <section class="section section-tight epromo-planet">
-    <div class="planet" aria-hidden="true"><span class="planet-ring"></span><span class="planet-core"></span></div>
-    <p class="eyebrow reveal">Kenapa Kami</p>
-    <h2 class="reveal">Nilai yang mengorbit<br>di setiap pekerjaan</h2>
-  </section>
 
-  <section class="section section-tight epromo-benefits">
-    ${benefits.map(([v,d],i)=>`<div class="benefit-row reveal"><span class="benefit-num">0${i+1}</span><h3>${v}</h3><p>${d}</p></div>`).join("")}
-  </section>
 
   <section class="section section-tight dimension-horizon">
     ${statsBlock()}
   </section>
 
-  <section class="section section-tight epromo-how">
-    <p class="eyebrow reveal">Cara Kerja</p>
-    <h2 class="reveal">Tiga langkah, tertata</h2>
-    <div class="how-grid">
-      ${steps.map(([v,d],i)=>`<article class="how-card reveal"><span class="how-num">0${i+1}</span><h3>${v}</h3><p>${d}</p></article>`).join("")}
-    </div>
-  </section>
 
   <section class="section section-tight dimension-reflection">
     <p class="eyebrow reveal">Klien &amp; Mitra</p>
